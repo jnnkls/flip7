@@ -8,6 +8,7 @@ Flip7 Tracker: iPhone PWA (React, Tailwind, German UI) for keeping score in the 
 - `scripts/run-tickets.test.sh`: tests the runner with fake `gh` and `claude`.
 - `npm run dev`: dev server. `npm run build`: static site in `dist/` (with service worker).
 - `npm run check`: everything in one go: biome, tsc, knip, `npm audit` (high), gitleaks (`gitleaks dir`), vitest, build, Playwright WebKit. Run by lefthook (pre-commit) and CI (`.github/workflows/ci.yml`). Needs `npx playwright install webkit` once and `gitleaks` on the PATH.
+- `scripts/check-commits.sh <base> <head>` (test: `scripts/check-commits.test.sh`): Conventional Commits check for CI; locally `wizard commit-msg` does it.
 - `npm run test:unit` / `npm run test:e2e`: the two test seams alone. `npm run icons`: redraws `public/*.png`.
 
 ## Architecture
@@ -16,6 +17,7 @@ Flip7 Tracker: iPhone PWA (React, Tailwind, German UI) for keeping score in the 
 - `src/rules/`: pure rules module (seam 1, tested with vitest next to the code). No UI, storage or clock.
 - `src/` UI: `App.tsx`, `Card.tsx` (virtual card), `index.css` (colour tokens, light/dark via `prefers-color-scheme`, `.deal` animation off under reduced motion). No scoring logic in the UI.
 - `e2e/`: Playwright against `vite preview` in WebKit at iPhone 15 size (seam 2), incl. offline test.
+- Release: a push to `main` runs `ci.yml` (commit check, `npm run check`, then `deploy` publishes the tested `dist` to GitHub Pages). `release-please.yml` keeps version and `CHANGELOG.md` in a release PR (first release 0.1.0); it does not gate the deploy.
 - Dependencies are pinned exactly; Dependabot updates them. Assets: `THIRD_PARTY.md`.
 
 ## Agent skills
@@ -54,6 +56,7 @@ Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/d
 - Done: rapid card taps no longer lose cards (`edit` in `src/App.tsx` shows an entry at once and takes it back if saving fails); the official rulebook examples are tests.
 - Done: separate pages with a floating bottom menu (`src/Nav.tsx`, hash routes `#/`, `#/spieler[/<id>]`, `#/historie[/<index>]`, `#/sicherung`). `src/App.tsx` owns players, the running game and the backup reminder; every other view loads what it needs when opened. The game page goes straight into the open round. This supersedes the single-page notes in #4 to #13 above ("Spiel fortsetzen", reload keys, `onStats`).
 - Done: final reviews (breaker, security-reviewer) of f553a6e; confirmed findings fixed with regression tests (`e2e/review.spec.ts`, `backup.test.ts`, `run-tickets.test.sh`). New rules: a decided game takes no further round (`closeRound` returns null); imports reject impossible rounds, non-hex colours and ids that are built-in object keys; strict CSP meta tag in the build (`vite.config.ts`), so no inline scripts and no foreign requests; `Boundary` keeps the menu and the backup page usable on damaged data; the app reloads its data when it comes back to the foreground; games are deleted by content, not index. Give the heading of a new game view `ref={arrive}` (`Nav.tsx`: scroll to top, focus).
+- Prepared (#3): deploy and release workflows (above). The CNAME `flip7` -> `jnnkls.github.io` already exists although Pages is not set up yet; nobody serves the name, and a `_github-pages-challenge-jnnkls` TXT record is there (whether GitHub shows the domain as verified is not checked). Still to do, in this order: Pages with source "GitHub Actions" and the custom domain, allow Actions to create pull requests (release-please), push and merge, enforce HTTPS, check install, offline and update on the live address.
 - Known limits: the runner's deny list only guards against slips (allowed commands such as `node` can still push; a sandbox would be the real fix); an app update reloads the page and drops a half-typed player form; the menu label "Sicherung" overflows at 150 % root font size.
-- Open: remaining tickets (#3, #14); #14 now only lacks the real iPhone test; custom domain in GitHub Pages first, then the CNAME `flip7` -> `jnnkls.github.io` (a dangling CNAME can be hijacked); GitHub Pages deploy workflow; CI has never run yet (nothing pushed); manual check of install and offline on a real iPhone; VoiceOver not checked on a device.
+- Open: remaining tickets (#3, #14); #14 now only lacks the real iPhone test; CI has never run yet (nothing pushed); manual check of install and offline on a real iPhone; VoiceOver not checked on a device.
 - Later: backend with accounts and live sync.
