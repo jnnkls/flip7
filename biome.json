@@ -1,0 +1,17 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!dist",
+      "!node_modules",
+      "!.agent-runs",
+      "!playwright-report",
+      "!test-results"
+    ]
+  },
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "formatter": { "indentStyle": "space" },
+  "linter": { "rules": { "preset": "recommended" } },
+  "css": { "parser": { "tailwindDirectives": true } }
+}

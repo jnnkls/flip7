@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+/* Visual language: colourful retro cards. Colours swap in dark mode. */
+:root {
+  --bg: #faf5e8;
+  --ink: #2a1a4a;
+  --muted: #5b4a7a;
+  --paper: #fffdf6;
+  --accent: #7c3aed;
+  /* Card faces are bright in both modes, so their ink never swaps. */
+  --card-ink: #2a1a4a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1030;
+    --ink: #f5efe0;
+    --muted: #c4b5e0;
+    --paper: #2b1d4d;
+    --accent: #a78bfa;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-paper: var(--paper);
+  --color-accent: var(--accent);
+  --color-card-ink: var(--card-ink);
+  --font-display: "Rockwell", "Courier New", ui-serif, serif;
+}
+
+/* Focused rows must not end up behind the floating menu. */
+html {
+  scroll-padding-bottom: 7rem;
+}
+
+body {
+  overflow-wrap: anywhere;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-rounded, system-ui, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) rotate(0deg);
+  }
+}
+
+.deal {
+  animation: deal 0.5s ease-out backwards;
+}
+
+@keyframes confetti {
+  from {
+    transform: translateY(-1rem) rotate(0deg);
+  }
+  to {
+    transform: translateY(105dvh) rotate(720deg);
+  }
+}
+
+.confetti {
+  animation: confetti 3.5s ease-in both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deal {
+    animation: none;
+  }
+}
