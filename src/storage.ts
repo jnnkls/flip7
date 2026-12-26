@@ -1,3 +1,5 @@
+import type { Data } from "./rules/backup";
+
 const STORE = "kv";
 
 function open(): Promise<IDBDatabase> {
@@ -41,7 +43,33 @@ export async function archiveGame(game: unknown): Promise<void> {
       const games = Array.isArray(req.result) ? req.result : [];
       store.put([...games, game], "games");
       store.delete("game");
+      store.put(true, "backupDue");
     };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/** All backed-up data as stored. */
+export async function loadAll(): Promise<Data> {
+  const [players, games, game] = await Promise.all([
+    load<Data["players"]>("players", []),
+    load<Data["games"]>("games", []),
+    load<Data["game"]>("game", null),
+  ]);
+  return { players, games, game };
+}
+
+/** Replaces everything in one transaction: all or nothing. */
+export async function replaceAll(data: Data): Promise<void> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    store.clear();
+    store.put(data.players, "players");
+    store.put(data.games, "games");
+    if (data.game) store.put(data.game, "game");
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
   });

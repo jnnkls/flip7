@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Backup } from "./Backup";
 import { Card } from "./Card";
 import { History } from "./History";
 import { NewGame } from "./NewGame";
@@ -122,6 +123,7 @@ export function App() {
           players={players}
           onDeleted={() => setFinishes((n) => n + 1)}
         />
+        <Backup key={`b${finishes}`} />
       </main>
 
       <footer className="py-6 text-center text-sm">
