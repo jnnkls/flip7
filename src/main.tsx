@@ -5,6 +5,8 @@ import { App } from "./App";
 import "./index.css";
 
 registerSW({ immediate: true });
+// Best effort: asks the browser not to evict the data.
+navigator.storage?.persist?.().catch(() => {});
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root missing");

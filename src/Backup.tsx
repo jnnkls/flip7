@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { btn } from "./Players";
 import { exportData, parseBackup } from "./rules/backup";
-import { drop, load, loadAll, replaceAll } from "./storage";
+import { drop, loadAll, replaceAll } from "./storage";
 
 const FILE = "flip7-sicherung.json";
 
@@ -11,28 +11,67 @@ const inSafariTab = () =>
   !(navigator as { standalone?: boolean }).standalone &&
   !matchMedia("(display-mode: standalone)").matches;
 
-/** Export and import of all data, the back-up reminder and the install hint. */
-export function Backup() {
-  const [due, setDue] = useState(false);
+/** Recommends installing first; nothing to say in the installed app. */
+export function InstallHint() {
+  if (!inSafariTab()) return null;
+  return (
+    <p className="text-muted">
+      Installiere die App zuerst über „Teilen“ → „Zum Home-Bildschirm“. Safari
+      und die installierte App haben getrennte Daten: Was du hier einträgst,
+      siehst du in der App nicht.
+    </p>
+  );
+}
+
+/** Shown after a finished game until the data is exported or the reminder dismissed. */
+export function Reminder({
+  onLater,
+  link = false,
+}: {
+  onLater: () => void;
+  /** Adds the way to the backup page. */
+  link?: boolean;
+}) {
+  return (
+    <div role="status" className="rounded-xl border-4 border-ink bg-paper p-3">
+      <p className="font-bold">
+        Zeit für eine Sicherung! Sichere deine Daten, bevor du sie verlierst.
+      </p>
+      <div className="mt-2 flex gap-2">
+        {link && (
+          <a
+            href="#/sicherung"
+            className={`${btn} inline-flex items-center bg-accent text-bg`}
+          >
+            Zur Sicherung
+          </a>
+        )}
+        <button type="button" className={btn} onClick={onLater}>
+          Später
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Export and import of all data. */
+export function Backup({
+  due,
+  onDone,
+  onLater,
+}: {
+  due: boolean;
+  /** Called once an export is done and the reminder is cleared. */
+  onDone: () => void;
+  onLater: () => void;
+}) {
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    // Best effort: asks the browser not to evict the data.
-    navigator.storage?.persist?.().catch(() => {});
-    load("backupDue", false).then(setDue, () => {});
-  }, []);
 
   const tell = (text: string, bad = false) => {
     setMessage(text);
     setFailed(bad);
   };
-  const clearDue = () =>
-    drop("backupDue").then(
-      () => setDue(false),
-      () => {},
-    );
-
   const exportFile = async () => {
     try {
       const file = new File([exportData(await loadAll())], FILE, {
@@ -54,7 +93,7 @@ export function Backup() {
         a.click();
         URL.revokeObjectURL(url);
       }
-      await clearDue();
+      await drop("backupDue").then(onDone, () => {});
       tell("Sicherung erstellt.");
     } catch {
       tell("Die Sicherung konnte nicht erstellt werden.", true);
@@ -89,32 +128,20 @@ export function Backup() {
 
   return (
     <section aria-labelledby="backup-h" className="w-full text-left">
-      <h2 id="backup-h" className="font-display text-xl font-bold">
+      <h2 id="backup-h" className="font-display text-2xl font-bold">
         Sicherung
       </h2>
-      {inSafariTab() && (
-        <p className="mt-2 text-muted">
-          Installiere die App zuerst über „Teilen“ → „Zum Home-Bildschirm“.
-          Safari und die installierte App haben getrennte Daten: Was du hier
-          einträgst, siehst du in der App nicht.
-        </p>
-      )}
-      {due && (
-        <div role="status" className="mt-2 rounded-xl border p-3">
-          <p className="font-bold">
-            Zeit für eine Sicherung! Sichere deine Daten, bevor du sie
-            verlierst.
-          </p>
-          <button type="button" className={`${btn} mt-2`} onClick={clearDue}>
-            Später
-          </button>
-        </div>
-      )}
+      <div className="mt-2 flex flex-col gap-3">
+        <InstallHint />
+        {due && <Reminder onLater={onLater} />}
+      </div>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className={btn} onClick={exportFile}>
           Sicherung exportieren
         </button>
-        <label className={`${btn} cursor-pointer`}>
+        <label
+          className={`${btn} inline-flex cursor-pointer items-center focus-within:outline-2`}
+        >
           Sicherung importieren
           <input
             type="file"

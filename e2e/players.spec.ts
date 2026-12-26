@@ -4,7 +4,7 @@ test("players: create, edit, reject blank, delete, survive reload and offline", 
   page,
   context,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/spieler");
   await page.getByRole("button", { name: "Spieler hinzufügen" }).click();
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("alert")).toHaveText(
@@ -40,7 +40,7 @@ test("players: create, edit, reject blank, delete, survive reload and offline", 
 test("archived players are listed separately and can be reactivated", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/spieler");
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -74,7 +74,7 @@ test("archived players are listed separately and can be reactivated", async ({
 });
 
 test("a failed save is reported and not shown as saved", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#/spieler");
   await page.getByRole("button", { name: "Spieler hinzufügen" }).click();
   await page.getByLabel("Name").fill("Dora");
   await page.evaluate(() => {
@@ -95,11 +95,9 @@ test("unreadable storage shows an error instead of an empty list", async ({
       throw new DOMException("broken", "UnknownError");
     };
   });
-  await page.goto("/");
+  await page.goto("/#/spieler");
   await expect(
-    page
-      .getByRole("alert")
-      .filter({ hasText: "Spieler konnten nicht geladen" }),
+    page.getByRole("alert").filter({ hasText: "Daten konnten nicht geladen" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Spieler hinzufügen" }),

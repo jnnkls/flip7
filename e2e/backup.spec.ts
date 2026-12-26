@@ -1,11 +1,5 @@
 import { expect, test } from "@playwright/test";
-
-async function addPlayer(page: import("@playwright/test").Page, name: string) {
-  await page.getByRole("button", { name: "Spieler hinzufügen" }).click();
-  await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
-}
+import { addPlayer, tab } from "./helpers";
 
 test("backup: export, import restores, bad files leave data alone, reminder can be dismissed", async ({
   page,
@@ -17,12 +11,14 @@ test("backup: export, import restores, bad files leave data alone, reminder can 
   await page.goto("/");
   await addPlayer(page, "Anna");
 
+  await tab(page, "Sicherung");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Sicherung exportieren" }).click();
   const path = await (await download).path();
   await expect(page.getByText("Sicherung erstellt.")).toBeVisible();
 
   await addPlayer(page, "<b>Bea</b>");
+  await tab(page, "Sicherung");
   const input = page.locator('input[type="file"]');
 
   // Foreign file: rejected, data untouched, no confirm needed.
@@ -34,16 +30,17 @@ test("backup: export, import restores, bad files leave data alone, reminder can 
   await expect(page.getByRole("alert")).toHaveText(
     "Das ist keine Sicherung dieser App.",
   );
-  await expect(
-    page.getByText("<b>Bea</b>", { exact: true }).first(),
-  ).toBeVisible();
+  await tab(page, "Spieler");
+  await expect(page.getByText("<b>Bea</b>", { exact: true })).toBeVisible();
+  await tab(page, "Sicherung");
 
   // Valid file: warns first, then replaces everything.
   page.once("dialog", (d) => {
     expect(d.message()).toContain("ersetzt");
     d.accept();
   });
-  await input.setInputFiles(path);
+  await Promise.all([page.waitForEvent("load"), input.setInputFiles(path)]);
+  await tab(page, "Spieler");
   await expect(page.getByText("Anna", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("<b>Bea</b>", { exact: true })).toHaveCount(0);
 
@@ -59,8 +56,11 @@ test("backup: export, import restores, bad files leave data alone, reminder can 
       tx.oncomplete = () => res();
     });
   });
+  await tab(page, "Spiel$");
   await page.reload();
   await expect(page.getByText(/Zeit für eine Sicherung/)).toBeVisible();
+  await page.getByRole("link", { name: "Zur Sicherung" }).click();
+  await expect(page.getByRole("heading", { name: "Sicherung" })).toBeVisible();
   await page.getByRole("button", { name: "Später" }).click();
   await page.reload();
   await expect(page.getByText(/Zeit für eine Sicherung/)).toHaveCount(0);

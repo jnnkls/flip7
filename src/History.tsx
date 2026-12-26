@@ -27,14 +27,13 @@ function describe(r: Result | undefined): string {
 /** All finished games, newest first; opening one shows its placement and every round. Games can be deleted, not changed. */
 export function History({
   players,
-  onDeleted,
+  open,
 }: {
   players: Player[];
-  /** Called after a game is really gone, so others can reload what they derived from the history. */
-  onDeleted: () => void;
+  /** Index of the opened game in the stored list, from the route. */
+  open: string | undefined;
 }) {
   const [games, setGames] = useState<Game[] | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
   const [failure, setFailure] = useState("");
 
   useEffect(() => {
@@ -53,24 +52,29 @@ export function History({
 
   const nameOf = (id: string) => players.find((x) => x.id === id)?.name ?? "?";
   const list = newestFirst(games);
-  const shown = open === null ? undefined : games[open];
+  const index = open === undefined ? -1 : Number(open);
+  const shown = games[index];
 
-  const remove = async (index: number) => {
+  const remove = async () => {
     if (!window.confirm("Dieses Spiel wirklich löschen?")) return;
     try {
       await deleteGame(index);
-      setOpen(null);
-      onDeleted();
+      setGames(games.filter((_, i) => i !== index));
+      // Replaced, so "back" does not lead to the deleted game.
+      window.location.replace("#/historie");
     } catch {
       setFailure("Das Spiel konnte nicht gelöscht werden.");
     }
   };
 
-  if (shown && open !== null) {
+  if (shown) {
     const sums = totals(shown);
     return (
       <section aria-labelledby="history-h" className="w-full text-left">
-        <h2 id="history-h" className="font-display text-xl font-bold">
+        <a href="#/historie" className={`${btn} mb-3 inline-flex items-center`}>
+          ‹ Historie
+        </a>
+        <h2 id="history-h" className="font-display text-2xl font-bold">
           Spiel vom {date(shown)}
         </h2>
         <h3 className="mt-3 font-display text-lg font-bold">Platzierung</h3>
@@ -113,18 +117,7 @@ export function History({
             </ul>
           </div>
         ))}
-        <button
-          type="button"
-          className={`${btn} mt-4`}
-          onClick={() => setOpen(null)}
-        >
-          Zurück
-        </button>
-        <button
-          type="button"
-          className={`${btn} mt-4 ml-2`}
-          onClick={() => remove(open)}
-        >
+        <button type="button" className={`${btn} mt-4`} onClick={remove}>
           Spiel löschen
         </button>
       </section>
@@ -133,7 +126,7 @@ export function History({
 
   return (
     <section aria-labelledby="history-h" className="w-full text-left">
-      <h2 id="history-h" className="font-display text-xl font-bold">
+      <h2 id="history-h" className="font-display text-2xl font-bold">
         Historie
       </h2>
       {list.length === 0 ? (
@@ -148,17 +141,16 @@ export function History({
             const names = game.players.map(nameOf).join(", ");
             return (
               <li key={index}>
-                <button
-                  type="button"
+                <a
+                  href={`#/historie/${index}`}
                   aria-label={`${date(game)}, ${names}, Gewinner ${nameOf(win?.id ?? "")}`}
-                  className="flex min-h-11 w-full flex-col py-2 text-left"
-                  onClick={() => setOpen(index)}
+                  className="mt-2 flex min-h-11 w-full flex-col rounded-xl border-2 border-ink/30 bg-paper px-3 py-2"
                 >
                   <span className="font-bold">{date(game)}</span>
                   <span className="text-sm text-muted">
                     {names} · 🥇 {nameOf(win?.id ?? "")}
                   </span>
-                </button>
+                </a>
               </li>
             );
           })}

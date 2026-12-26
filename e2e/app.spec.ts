@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { addPlayer, tab } from "./helpers";
 
 test("home screen shows the empty state and footer link", async ({ page }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Noch keine Spiele" }),
+    page.getByRole("heading", { name: "Willkommen!" }),
   ).toBeVisible();
   const footer = page.getByRole("link", {
     name: "Made with 💚 by Jani & Claude 🤖",
@@ -31,7 +32,7 @@ test("loads offline after the first visit", async ({ page, context }) => {
   await context.setOffline(true);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Noch keine Spiele" }),
+    page.getByRole("heading", { name: "Willkommen!" }),
   ).toBeVisible();
 });
 
@@ -61,6 +62,7 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`card numbers are readable in ${colorScheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto("/");
+    await expect(page.locator('[aria-label="Karte 7"]')).toBeVisible();
     const ratios = await page
       .locator('[aria-label^="Karte"]')
       .evaluateAll((cards) => {
@@ -89,3 +91,56 @@ for (const colorScheme of ["light", "dark"] as const) {
     for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+test("menu: every page has its address, survives a reload and the back button", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Hauptmenü" });
+  for (const [name, heading] of [
+    ["Spieler", "Spieler"],
+    ["Historie", "Historie"],
+    ["Sicherung", "Sicherung"],
+  ] as const) {
+    await tab(page, name);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2 })).toHaveCount(1);
+    await expect(nav.locator('[aria-current="page"]')).toHaveText(name);
+  }
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Sicherung" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Historie" })).toBeVisible();
+  await page.goto("/#/gibt-es-nicht");
+  await expect(
+    page.getByRole("heading", { name: "Willkommen!" }),
+  ).toBeVisible();
+  for (const link of await nav.getByRole("link").all())
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+});
+
+test("menu floats over the page but never covers its end", async ({ page }) => {
+  await page.goto("/");
+  for (const name of ["Anna", "Ben", "Cleo", "Dora", "Emil", "Fine"])
+    await addPlayer(page, name);
+  const nav = page.getByRole("navigation", { name: "Hauptmenü" });
+  const before = await nav.boundingBox();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const after = await nav.boundingBox();
+  expect(after?.y).toBe(before?.y);
+  const last = await page
+    .getByRole("link", { name: /Made with/ })
+    .boundingBox();
+  expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual(
+    after?.y ?? 0,
+  );
+});
+
+test("new players start with different looks", async ({ page }) => {
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await tab(page, "Spieler");
+  await expect(page.getByText("🦊")).toHaveCount(1);
+  await expect(page.getByText("🐼")).toHaveCount(1);
+});

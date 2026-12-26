@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { cleanName, type Player, removalFor } from "./rules/player";
-import { load, save } from "./storage";
+import { load } from "./storage";
 
 const COLORS = [
   ["Rot", "#e11d48"],
@@ -14,11 +14,12 @@ const EMOJIS = ["🦊", "🐼", "🐸", "🦄", "🐙", "🦖", "🐧", "🐝", 
 
 type Draft = { id: string | null; name: string; color: string; emoji: string };
 
-const blank = (): Draft => ({
+/** Each new player starts with a different look. */
+const blank = (n: number): Draft => ({
   id: null,
   name: "",
-  color: COLORS[0][1],
-  emoji: "🦊",
+  color: COLORS[n % COLORS.length]?.[1] ?? COLORS[0][1],
+  emoji: EMOJIS[n % EMOJIS.length] ?? "🦊",
 });
 
 export const btn =
@@ -37,59 +38,22 @@ export function Badge({ p }: { p: Player }) {
 }
 
 export function Players({
+  players,
   inGame,
   onChange,
-  onStats,
 }: {
-  onStats: (p: Player) => void;
+  players: Player[];
   /** Ids of players in the running game; they cannot be deleted or archived. */
   inGame: string[];
   onChange: (players: Player[]) => void;
 }) {
-  const [players, setPlayers] = useState<Player[] | null>(null);
-  const [games, setGames] = useState<{ players: string[] }[]>([]);
+  const [games, setGames] = useState<{ players: string[] }[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState("");
-  const [failure, setFailure] = useState("");
 
   useEffect(() => {
-    Promise.all([load<Player[]>("players", []), load("games", [])]).then(
-      ([p, g]) => {
-        setPlayers(p);
-        setGames(g);
-      },
-      () =>
-        setFailure(
-          "Deine Spieler konnten nicht geladen werden. Bitte starte die App neu.",
-        ),
-    );
+    load<{ players: string[] }[]>("games", []).then(setGames, () => {});
   }, []);
-
-  useEffect(() => {
-    if (players) onChange(players);
-  }, [players, onChange]);
-
-  const failureNote = failure && (
-    <p role="alert" className="mt-2 font-bold text-accent">
-      {failure}
-    </p>
-  );
-
-  if (!players) return failureNote || null;
-
-  const commit = async (next: Player[]) => {
-    setPlayers(next);
-    setFailure("");
-    try {
-      await save("players", next);
-    } catch {
-      setFailure(
-        "Die Änderung wurde nicht gespeichert. Bitte versuch es noch einmal.",
-      );
-      // Show what is really stored, not what we hoped to store.
-      setPlayers(await load("players", players).catch(() => players));
-    }
-  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,7 +64,7 @@ export function Players({
       return;
     }
     const { color, emoji } = draft;
-    commit(
+    onChange(
       draft.id
         ? players.map((p) =>
             p.id === draft.id ? { ...p, name, color, emoji } : p,
@@ -115,30 +79,30 @@ export function Players({
   };
 
   const remove = (p: Player) => {
+    if (!games) return;
     if (removalFor(p.id, games) === "archive") {
-      commit(
+      onChange(
         players.map((x) => (x.id === p.id ? { ...x, archived: true } : x)),
       );
     } else if (window.confirm(`${p.name} wirklich löschen?`)) {
-      commit(players.filter((x) => x.id !== p.id));
+      onChange(players.filter((x) => x.id !== p.id));
     }
   };
 
   const setArchived = (p: Player, archived: boolean) =>
-    commit(players.map((x) => (x.id === p.id ? { ...x, archived } : x)));
+    onChange(players.map((x) => (x.id === p.id ? { ...x, archived } : x)));
 
   const row = (p: Player, actions: React.ReactNode) => (
     <li key={p.id} className="flex items-center gap-3 py-1">
       <Badge p={p} />
       <span className="flex-1 truncate text-lg font-bold">{p.name}</span>
-      <button
-        type="button"
-        className={btn}
+      <a
+        href={`#/spieler/${p.id}`}
+        className={`${btn} inline-flex items-center justify-center`}
         aria-label={`Statistik von ${p.name}`}
-        onClick={() => onStats(p)}
       >
         📊
-      </button>
+      </a>
       {actions}
     </li>
   );
@@ -151,7 +115,6 @@ export function Players({
       <h2 id="players-h" className="font-display text-2xl font-bold">
         Spieler
       </h2>
-      {failureNote}
 
       {active.length === 0 && !draft && (
         <p className="mt-2 text-muted">Noch keine Spieler.</p>
@@ -177,7 +140,7 @@ export function Players({
                     ? `${p.name} entfernen (nicht möglich: spielt gerade mit)`
                     : `${p.name} entfernen`
                 }
-                disabled={inGame.includes(p.id)}
+                disabled={!games || inGame.includes(p.id)}
                 onClick={() => remove(p)}
               >
                 🗑️
@@ -261,8 +224,8 @@ export function Players({
       ) : (
         <button
           type="button"
-          className={`${btn} mt-3`}
-          onClick={() => setDraft(blank())}
+          className={`${btn} mt-3 bg-accent text-bg`}
+          onClick={() => setDraft(blank(players.length))}
         >
           Spieler hinzufügen
         </button>

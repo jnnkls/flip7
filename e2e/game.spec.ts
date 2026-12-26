@@ -1,11 +1,5 @@
 import { expect, test } from "@playwright/test";
-
-async function addPlayer(page: import("@playwright/test").Page, name: string) {
-  await page.getByRole("button", { name: "Spieler hinzufügen" }).click();
-  await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
-}
+import { addPlayer, tab } from "./helpers";
 
 test("start, reorder, resume after reload, lock players, discard", async ({
   page,
@@ -30,14 +24,11 @@ test("start, reorder, resume after reload, lock players, discard", async ({
   await page.getByLabel("Erster Geber").selectOption({ label: "Ben" });
   await start.click();
 
-  await expect(
-    page.getByRole("heading", { name: "Laufendes Spiel" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Runde 1" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Spiel starten" })).toHaveCount(
     0,
   );
   await page.reload();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
   await expect(page.getByRole("heading", { name: "Runde 1" })).toBeVisible();
   const rows = page
     .getByRole("listitem")
@@ -49,9 +40,11 @@ test("start, reorder, resume after reload, lock players, discard", async ({
   await expect(rows.nth(2)).toContainText("Geber");
   await expect(rows.nth(0)).toContainText("0");
 
+  await tab(page, "Spieler");
   await expect(
     page.getByRole("button", { name: /Anna entfernen/ }),
   ).toBeDisabled();
+  await tab(page, "Spiel$");
 
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Spiel verwerfen" }).click();
@@ -60,8 +53,9 @@ test("start, reorder, resume after reload, lock players, discard", async ({
   ).toBeVisible();
   await page.reload();
   await expect(
-    page.getByRole("button", { name: "Spiel fortsetzen" }),
-  ).toHaveCount(0);
+    page.getByRole("button", { name: "Spiel starten" }),
+  ).toBeVisible();
+  await tab(page, "Spieler");
   await expect(
     page.getByRole("button", { name: "Anna entfernen" }),
   ).toBeEnabled();
@@ -75,7 +69,6 @@ test("record a round: cards, bust, Flip 7, change, close", async ({ page }) => {
   await page.getByRole("checkbox", { name: /Ben/ }).check();
   await page.getByLabel("Erster Geber").selectOption({ label: "Anna" });
   await page.getByRole("button", { name: "Spiel starten" }).click();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
 
   const close = page.getByRole("button", { name: "Runde abschließen" });
   await expect(close).toBeDisabled();
@@ -112,7 +105,6 @@ test("record a round: cards, bust, Flip 7, change, close", async ({ page }) => {
   await page.getByRole("button", { name: "Fertig" }).click();
 
   await page.reload();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
   await expect(
     page.getByRole("button", { name: /^Ben,.*verzockt/ }),
   ).toBeVisible();
@@ -150,7 +142,6 @@ test("impossible results: locked card names the holder, empty result confirms", 
   await page.getByRole("checkbox", { name: /Anna/ }).check();
   await page.getByRole("checkbox", { name: /Ben/ }).check();
   await page.getByRole("button", { name: "Spiel starten" }).click();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
 
   await page.getByRole("button", { name: /^Anna,/ }).click();
   await page.getByRole("button", { name: "Karte 0" }).click();
@@ -199,7 +190,6 @@ async function playRound1(page: import("@playwright/test").Page) {
   await page.getByRole("checkbox", { name: /Anna/ }).check();
   await page.getByRole("checkbox", { name: /Ben/ }).check();
   await page.getByRole("button", { name: "Spiel starten" }).click();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
   await page.getByRole("button", { name: /^Anna,/ }).click();
   await page.getByRole("button", { name: "Karte 5" }).click();
   await page.getByRole("button", { name: "Fertig" }).click();
@@ -256,7 +246,6 @@ async function seed(
     [cards, n] as const,
   );
   await page.reload();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
 }
 
 test("end of game: tie goes on, correction re-checks, podium, rematch", async ({
@@ -314,15 +303,12 @@ test("end of game: tie goes on, correction re-checks, podium, rematch", async ({
   // Locked and stored: no game runs any more, also after a reload.
   await page.reload();
   await expect(
-    page.getByRole("button", { name: "Spiel fortsetzen" }),
-  ).toHaveCount(0);
-  await expect(
     page.getByRole("button", { name: "Spiel starten" }),
   ).toBeVisible();
   // Players in a finished game are archived, not deleted.
-  await expect(
-    page.getByRole("button", { name: "Anna entfernen" }),
-  ).toBeEnabled();
+  await tab(page, "Spieler");
+  await page.getByRole("button", { name: "Anna entfernen" }).click();
+  await expect(page.getByRole("heading", { name: "Archiv" })).toBeVisible();
 });
 
 test("end of game: podium, rematch with the same players, reduced motion", async ({
@@ -371,7 +357,6 @@ test("ranking: reload during the animation loses nothing", async ({ page }) => {
     page.getByRole("button", { name: "Animation überspringen" }),
   ).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
   await expect(page.getByRole("heading", { name: "Runde 2" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: /^Ben, 9 Punkte/ }),
@@ -387,7 +372,6 @@ test("correct an earlier round: limits, totals, open round kept, reload", async 
   await page.getByRole("checkbox", { name: /Anna/ }).check();
   await page.getByRole("checkbox", { name: /Ben/ }).check();
   await page.getByRole("button", { name: "Spiel starten" }).click();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
 
   // Round 1: Anna 5, Ben 1.
   await page.getByRole("button", { name: /^Anna,/ }).click();
@@ -418,7 +402,6 @@ test("correct an earlier round: limits, totals, open round kept, reload", async 
   ).toBeVisible();
 
   await page.reload();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
   await expect(
     page.getByRole("button", { name: /^Anna, 8 Punkte, 3 in dieser Runde/ }),
   ).toBeVisible();
@@ -427,16 +410,16 @@ test("correct an earlier round: limits, totals, open round kept, reload", async 
 test("history: empty state, finished game listed, opened, deleted", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/historie");
   await expect(page.getByText(/Noch keine beendeten Spiele/)).toBeVisible();
   await addPlayer(page, "Anna");
   await addPlayer(page, "Ben");
   await seed(page, { Anna: 12, Ben: 1 }, 17);
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Spiel beenden" }).click();
-  await page.getByRole("button", { name: "Schließen" }).click();
+  await tab(page, "Historie");
 
-  const entry = page.getByRole("button", { name: /Anna, Ben, Gewinner Anna/ });
+  const entry = page.getByRole("link", { name: /Anna, Ben, Gewinner Anna/ });
   await expect(entry).toBeVisible();
   expect((await entry.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await page.reload();
@@ -465,16 +448,17 @@ test("statistics: empty state, finished game counted, updated by deleting", asyn
   await page.goto("/");
   await addPlayer(page, "Anna");
   await addPlayer(page, "Ben");
-  await page.getByRole("button", { name: "Statistik von Anna" }).click();
+  await tab(page, "Spieler");
+  await page.getByRole("link", { name: "Statistik von Anna" }).click();
   await expect(page.getByText(/noch kein beendetes Spiel/)).toBeVisible();
-  await page.getByRole("button", { name: "Statistik schließen" }).click();
+  await tab(page, "Spiel$");
 
   await seed(page, { Anna: 12, Ben: 1 }, 17);
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Spiel beenden" }).click();
-  await page.getByRole("button", { name: "Schließen" }).click();
+  await tab(page, "Spieler");
 
-  const open = page.getByRole("button", { name: "Statistik von Anna" });
+  const open = page.getByRole("link", { name: "Statistik von Anna" });
   expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await open.click();
   await expect(page.getByText("Siegquote")).toBeVisible();
@@ -483,9 +467,13 @@ test("statistics: empty state, finished game counted, updated by deleting", asyn
     page.getByRole("img", { name: /Endstände der letzten 1 Spiele.*204/ }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: /Anna, Ben, Gewinner Anna/ }).click();
+  await tab(page, "Historie");
+  await page.getByRole("link", { name: /Anna, Ben, Gewinner Anna/ }).click();
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Spiel löschen" }).click();
+  await expect(page.getByText(/Noch keine beendeten Spiele/)).toBeVisible();
+  await tab(page, "Spieler");
+  await open.click();
   await expect(page.getByText(/noch kein beendetes Spiel/)).toBeVisible();
 });
 
@@ -498,7 +486,6 @@ test("rapid taps: no card is lost while earlier taps are still being saved", asy
   await page.getByRole("checkbox", { name: /Anna/ }).check();
   await page.getByRole("checkbox", { name: /Ben/ }).check();
   await page.getByRole("button", { name: "Spiel starten" }).click();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
   await page.getByRole("button", { name: /^Anna, 0 Punkte/ }).click();
 
   // Separate tasks without waiting for storage, like fast fingers.
@@ -512,7 +499,6 @@ test("rapid taps: no card is lost while earlier taps are still being saved", asy
   });
   await expect(page.getByText("42 Punkte in dieser Runde")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
   await expect(
     page.getByRole("button", { name: /^Anna, .*42 in dieser Runde/ }),
   ).toBeVisible();
@@ -527,7 +513,6 @@ test("a result that cannot be saved is reported and taken back", async ({
   await page.getByRole("checkbox", { name: /Anna/ }).check();
   await page.getByRole("checkbox", { name: /Ben/ }).check();
   await page.getByRole("button", { name: "Spiel starten" }).click();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
   await page.getByRole("button", { name: /^Anna, 0 Punkte/ }).click();
   await page.evaluate(() => {
     IDBObjectStore.prototype.put = () => {
@@ -546,7 +531,6 @@ test("a round that cannot be saved stays open", async ({ page }) => {
   await page.getByRole("checkbox", { name: /Anna/ }).check();
   await page.getByRole("checkbox", { name: /Ben/ }).check();
   await page.getByRole("button", { name: "Spiel starten" }).click();
-  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
   for (const name of ["Anna", "Ben"]) {
     await page.getByRole("button", { name: new RegExp(`^${name}, 0`) }).click();
     await page.getByRole("button", { name: "Verzockt" }).click();

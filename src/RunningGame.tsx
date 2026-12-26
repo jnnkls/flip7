@@ -41,7 +41,6 @@ export function RunningGame({
   onChange: (game: Game) => Promise<boolean>;
   onDiscard: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [closed, setClosed] = useState("");
   const [note, setNote] = useState("");
@@ -123,11 +122,9 @@ export function RunningGame({
       <h2 id="game-h" className="font-display text-2xl font-bold">
         {editor
           ? nameOf(editor)
-          : open
-            ? view
-              ? `Runde ${(past ?? 0) + 1} korrigieren`
-              : `Runde ${game.rounds.length + 1}`
-            : "Laufendes Spiel"}
+          : view
+            ? `Runde ${(past ?? 0) + 1} korrigieren`
+            : `Runde ${game.rounds.length + 1}`}
       </h2>
       {editor ? (
         <>
@@ -198,7 +195,7 @@ export function RunningGame({
           </button>
           <button
             type="button"
-            className={`${btn} mt-3 ml-2`}
+            className={`${btn} mt-3 ml-2 bg-accent text-bg`}
             onClick={() => {
               setNote("");
               setEditing(null);
@@ -207,7 +204,7 @@ export function RunningGame({
             Fertig
           </button>
         </>
-      ) : open ? (
+      ) : (
         <>
           <ol className="mt-2">
             {game.players.map((id) => {
@@ -295,13 +292,15 @@ export function RunningGame({
               Runde abschließen
             </button>
           )}
-          <button
-            type="button"
-            className={`${btn} mt-3 ml-2`}
-            onClick={() => (view ? setPast(null) : setOpen(false))}
-          >
-            Zurück
-          </button>
+          {view && (
+            <button
+              type="button"
+              className={`${btn} mt-3 bg-accent text-bg`}
+              onClick={() => setPast(null)}
+            >
+              Zurück
+            </button>
+          )}
           {!view && game.rounds.length > 0 && (
             <>
               <h3 className="mt-4 font-display text-lg font-bold">
@@ -323,17 +322,13 @@ export function RunningGame({
             </>
           )}
         </>
-      ) : (
+      )}
+      {!editor && !view && (
         <button
           type="button"
-          className={`${btn} mt-2 bg-accent text-bg`}
-          onClick={() => setOpen(true)}
+          className={`${btn} mt-10 block`}
+          onClick={discard}
         >
-          Spiel fortsetzen
-        </button>
-      )}
-      {!editor && (
-        <button type="button" className={`${btn} mt-3 ml-2`} onClick={discard}>
           Spiel verwerfen
         </button>
       )}

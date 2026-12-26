@@ -12,12 +12,12 @@ const cardName = (c: number | string) => (c === "x2" ? "×2" : String(c));
 /** Final totals as bars; the text label carries the same numbers for VoiceOver. */
 function Chart({ totals }: { totals: number[] }) {
   const max = Math.max(1, ...totals);
-  const w = 24;
+  const w = 24; // room for 10 games, so a few bars stay slim
   return (
     <svg
       role="img"
       aria-label={`Endstände der letzten ${totals.length} Spiele, älteste zuerst: ${totals.join(", ")}`}
-      viewBox={`0 0 ${totals.length * w} 100`}
+      viewBox={`0 0 ${10 * w} 100`}
       className="mt-2 h-32 w-full text-accent"
       preserveAspectRatio="none"
     >
@@ -40,13 +40,7 @@ function Chart({ totals }: { totals: number[] }) {
 }
 
 /** Statistics of one player over finished games; also for archived players. */
-export function Stats({
-  player,
-  onClose,
-}: {
-  player: Player;
-  onClose: () => void;
-}) {
+export function Stats({ player }: { player: Player | undefined }) {
   const [games, setGames] = useState<Game[] | null>(null);
   const [failure, setFailure] = useState("");
 
@@ -55,6 +49,16 @@ export function Stats({
       setFailure("Die Statistik konnte nicht geladen werden."),
     );
   }, []);
+
+  if (!player)
+    return (
+      <p className="text-muted">
+        Diesen Spieler gibt es nicht mehr.{" "}
+        <a href="#/spieler" className="underline">
+          Zu den Spielern
+        </a>
+      </p>
+    );
 
   const s: S | null = games && statsFor(games, player.id);
   const rows: [string, string][] = s
@@ -79,6 +83,9 @@ export function Stats({
 
   return (
     <section aria-labelledby="stats-h" className="w-full text-left">
+      <a href="#/spieler" className={`${btn} mb-3 inline-flex items-center`}>
+        ‹ Spieler
+      </a>
       <h2 id="stats-h" className="font-display text-2xl font-bold">
         Statistik: {player.name}
       </h2>
@@ -109,9 +116,6 @@ export function Stats({
           <Chart totals={s.recent} />
         </>
       )}
-      <button type="button" className={`${btn} mt-3`} onClick={onClose}>
-        Statistik schließen
-      </button>
     </section>
   );
 }

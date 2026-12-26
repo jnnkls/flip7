@@ -49,9 +49,18 @@ export function NewGame({
 
   if (active.length < 2)
     return (
-      <p className="text-muted">
-        Lege mindestens zwei Spieler an, um ein Spiel zu starten.
-      </p>
+      <section className="text-center">
+        <h2 className="font-display text-2xl font-bold">Willkommen!</h2>
+        <p className="mt-2 text-muted">
+          Lege mindestens zwei Spieler an, um ein Spiel zu starten.
+        </p>
+        <a
+          href="#/spieler"
+          className={`${btn} mt-4 inline-flex items-center bg-accent text-bg`}
+        >
+          Spieler anlegen
+        </a>
+      </section>
     );
 
   return (
