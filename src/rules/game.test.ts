@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  blockedCard,
   closeRound,
+  copies,
   dealerOf,
+  EMPTY,
   missing,
   move,
   setResult,
   startGame,
   totals,
 } from "./game";
+import type { Modifier } from "./score";
 
 describe("startGame", () => {
   it("needs at least 2 players", () => {
@@ -93,5 +97,72 @@ describe("recording a round", () => {
     expect(closed?.current).toEqual({});
     expect(closed && totals(closed)).toEqual({ a: 11, b: 0, c: 0 });
     expect(closed && dealerOf(closed)).toBe("b");
+  });
+});
+
+describe("impossible results", () => {
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
+  const mk = (n: number) =>
+    startGame(ids(n), 0) as NonNullable<ReturnType<typeof startGame>>;
+  const cards = (numbers: number[], modifiers: Modifier[] = []) => ({
+    numbers,
+    modifiers,
+  });
+
+  it("counts copies per card, doubled from 19 players", () => {
+    const g = mk(2);
+    expect([0, 1, 2, 12].map((n) => copies(g, n))).toEqual([1, 1, 2, 12]);
+    expect(copies(g, "x2")).toBe(1);
+    expect(copies(mk(18), 12)).toBe(12);
+    expect(copies(mk(19), 12)).toBe(24);
+    expect(copies(mk(19), "+4")).toBe(2);
+  });
+
+  it("locks a used-up card and names who holds it", () => {
+    let g = setResult(mk(3), "p0", cards([5], ["+2"]));
+    expect(blockedCard(g, "p1", 5)).toBeNull();
+    expect(blockedCard(g, "p1", "+2")).toEqual({ kind: "taken", by: ["p0"] });
+    expect(blockedCard(g, "p0", "+2")).toBeNull();
+    g = setResult(g, "p1", cards([2]));
+    expect(blockedCard(g, "p2", 2)).toBeNull();
+    g = setResult(g, "p2", cards([2]));
+    expect(blockedCard(g, "p0", 2)).toEqual({
+      kind: "taken",
+      by: ["p1", "p2"],
+    });
+    expect(blockedCard(g, "p1", 2)).toBeNull();
+  });
+
+  it("frees cards on change or clear; busts and empty results use none", () => {
+    let g = setResult(mk(2), "p0", cards([0]));
+    expect(blockedCard(g, "p1", 0)).not.toBeNull();
+    g = setResult(g, "p0", { bust: true });
+    expect(blockedCard(g, "p1", 0)).toBeNull();
+    g = setResult(setResult(g, "p0", cards([0])), "p0", undefined);
+    expect(blockedCard(g, "p1", 0)).toBeNull();
+    expect(blockedCard(setResult(g, "p0", EMPTY), "p1", 0)).toBeNull();
+  });
+
+  it("starts fresh each round", () => {
+    const g = setResult(setResult(mk(2), "p0", cards([0])), "p1", EMPTY);
+    const next = closeRound(g);
+    expect(next && blockedCard(next, "p1", 0)).toBeNull();
+  });
+
+  it("allows two holders of a card with two decks", () => {
+    let g = setResult(mk(19), "p0", cards([0]));
+    expect(blockedCard(g, "p1", 0)).toBeNull();
+    g = setResult(g, "p1", cards([0]));
+    expect(blockedCard(g, "p2", 0)).toEqual({
+      kind: "taken",
+      by: ["p0", "p1"],
+    });
+  });
+
+  it("prevents a second Flip 7", () => {
+    // With one deck a card in the other Flip 7 is taken anyway; the Flip 7 guard matters with two decks.
+    const two = setResult(mk(19), "p0", cards([1, 2, 3, 4, 5, 6, 7]));
+    const six = setResult(two, "p1", cards([8, 9, 10, 11, 12, 0]));
+    expect(blockedCard(six, "p1", 1)).toEqual({ kind: "flip7", by: "p0" });
   });
 });

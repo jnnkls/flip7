@@ -2,15 +2,23 @@ import { useState } from "react";
 import { CardButton } from "./Card";
 import { Badge, btn } from "./Players";
 import {
+  blockedCard,
   closeRound,
   dealerOf,
+  EMPTY,
   type Game,
   missing,
   setResult,
   totals,
 } from "./rules/game";
 import type { Player } from "./rules/player";
-import { isFlip7, type Modifier, roundScore, toggleCard } from "./rules/score";
+import {
+  type Card,
+  isFlip7,
+  type Modifier,
+  roundScore,
+  toggleCard,
+} from "./rules/score";
 
 const NUMBERS = Array.from({ length: 13 }, (_, i) => i);
 const MODIFIERS: Modifier[] = ["+2", "+4", "+6", "+8", "+10", "x2"];
@@ -29,6 +37,7 @@ export function RunningGame({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [closed, setClosed] = useState("");
+  const [note, setNote] = useState("");
   const sums = totals(game);
   const dealer = dealerOf(game);
   const nameOf = (id: string) => players.find((x) => x.id === id)?.name ?? "";
@@ -49,6 +58,32 @@ export function RunningGame({
   const editor = editing && game.players.includes(editing) ? editing : null;
   const result = editor ? game.current[editor] : undefined;
   const held = result && !("bust" in result) ? result : null;
+  const isEmpty = !!held && !held.numbers.length && !held.modifiers.length;
+
+  const lockText = (card: Card): string | undefined => {
+    const b = editor ? blockedCard(game, editor, card) : null;
+    if (!b) return undefined;
+    const label = String(card).replace("x", "×");
+    return b.kind === "taken"
+      ? `Karte ${label} ist weg: ${b.by.map(nameOf).join(" und ")} ${b.by.length > 1 ? "haben" : "hat"} sie schon.`
+      : `Eine zweite Flip 7 gibt es in einer Runde nicht: ${nameOf(b.by)} hat sie schon.`;
+  };
+  const tap = (card: Card) => {
+    const why = lockText(card);
+    setNote(why ?? "");
+    if (!why && editor)
+      onChange(setResult(game, editor, toggleCard(result, card)));
+  };
+  const empty = () => {
+    if (!editor) return;
+    if (isEmpty) return onChange(setResult(game, editor, undefined));
+    if (
+      window.confirm(
+        "Leeres Ergebnis? Die Person hat keine Karten und bekommt 0 Punkte, zählt aber nicht als verzockt.",
+      )
+    )
+      onChange(setResult(game, editor, EMPTY));
+  };
 
   return (
     <section aria-labelledby="game-h" className="w-full text-left">
@@ -83,9 +118,8 @@ export function RunningGame({
                 disabled={
                   held?.numbers.length === 7 && !held.numbers.includes(n)
                 }
-                onToggle={() =>
-                  onChange(setResult(game, editor, toggleCard(result, n)))
-                }
+                locked={lockText(n)}
+                onToggle={() => tap(n)}
               />
             ))}
           </div>
@@ -95,12 +129,14 @@ export function RunningGame({
                 key={m}
                 card={m}
                 selected={!!held?.modifiers.includes(m)}
-                onToggle={() =>
-                  onChange(setResult(game, editor, toggleCard(result, m)))
-                }
+                locked={lockText(m)}
+                onToggle={() => tap(m)}
               />
             ))}
           </div>
+          <p role="status" className="mt-2 min-h-6 font-bold">
+            {note}
+          </p>
           <button
             type="button"
             aria-pressed={!!result && "bust" in result}
@@ -119,8 +155,19 @@ export function RunningGame({
           </button>
           <button
             type="button"
+            aria-pressed={isEmpty}
+            className={`${btn} mt-3 ml-2 ${isEmpty ? "bg-accent text-bg" : ""}`}
+            onClick={empty}
+          >
+            Leeres Ergebnis
+          </button>
+          <button
+            type="button"
             className={`${btn} mt-3 ml-2`}
-            onClick={() => setEditing(null)}
+            onClick={() => {
+              setNote("");
+              setEditing(null);
+            }}
           >
             Fertig
           </button>
@@ -138,7 +185,10 @@ export function RunningGame({
                     type="button"
                     aria-label={`${p.name}, ${sums[id]} Punkte, ${r ? ("bust" in r ? "verzockt" : `${roundScore(r)} in dieser Runde`) : "noch kein Ergebnis"}`}
                     className="flex min-h-14 w-full items-center gap-3 text-left"
-                    onClick={() => setEditing(id)}
+                    onClick={() => {
+                      setNote("");
+                      setEditing(id);
+                    }}
                   >
                     <Badge p={p} />
                     <span className="flex-1 truncate text-lg font-bold">

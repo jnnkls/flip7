@@ -15,11 +15,14 @@ export function CardButton({
   card,
   selected,
   disabled,
+  locked,
   onToggle,
 }: {
   card: number | string;
   selected: boolean;
   disabled?: boolean;
+  /** Why the card cannot be taken; the tap still fires so the app can explain. */
+  locked?: string;
   onToggle: () => void;
 }) {
   const label = String(card).replace("x", "×");
@@ -29,10 +32,11 @@ export function CardButton({
     <button
       type="button"
       aria-pressed={selected}
-      aria-label={`Karte ${label}`}
+      aria-label={locked ? `Karte ${label}, gesperrt` : `Karte ${label}`}
+      aria-disabled={locked ? true : undefined}
       disabled={disabled}
       onClick={onToggle}
-      className={`flex min-h-14 items-center justify-center rounded-xl border-4 border-ink font-display text-2xl font-black disabled:opacity-40 ${colour} ${colour === "bg-paper" ? "text-ink" : "text-card-ink"} ${selected ? "-translate-y-1 shadow-[3px_3px_0_var(--ink)] ring-4 ring-accent" : ""}`}
+      className={`flex min-h-14 items-center justify-center rounded-xl border-4 border-ink font-display text-2xl font-black disabled:opacity-40 ${locked ? "opacity-40" : ""} ${colour} ${colour === "bg-paper" ? "text-ink" : "text-card-ink"} ${selected ? "-translate-y-1 shadow-[3px_3px_0_var(--ink)] ring-4 ring-accent" : ""}`}
     >
       {label}
     </button>

@@ -128,3 +128,54 @@ test("record a round: cards, bust, Flip 7, change, close", async ({ page }) => {
   ).toBeVisible();
   await expect(close).toBeDisabled();
 });
+
+test("impossible results: locked card names the holder, empty result confirms", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await page.getByRole("checkbox", { name: /Anna/ }).check();
+  await page.getByRole("checkbox", { name: /Ben/ }).check();
+  await page.getByRole("button", { name: "Spiel starten" }).click();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+
+  await page.getByRole("button", { name: /^Anna,/ }).click();
+  await page.getByRole("button", { name: "Karte 0" }).click();
+  await page.getByRole("button", { name: "Karte +2" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+
+  await page.getByRole("button", { name: /^Ben,/ }).click();
+  const zero = page.getByRole("button", { name: "Karte 0, gesperrt" });
+  await expect(zero).toHaveAttribute("aria-disabled", "true");
+  await zero.click({ force: true }); // Playwright waits for enabled on aria-disabled
+  await expect(page.getByRole("status")).toContainText("Anna hat sie schon");
+  await expect(page.getByText("0 Punkte in dieser Runde")).toBeVisible();
+
+  // Empty result: needs confirmation, is not a bust, and frees nothing it never held.
+  page.once("dialog", (d) => d.dismiss());
+  await page.getByRole("button", { name: "Leeres Ergebnis" }).click();
+  await expect(
+    page.getByRole("button", { name: "Leeres Ergebnis" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Leeres Ergebnis" }).click();
+  await expect(page.getByRole("button", { name: "Verzockt" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Ben,.*0 in dieser Runde/ }),
+  ).toBeVisible();
+
+  // Clearing Anna's result frees her cards.
+  await page.getByRole("button", { name: /^Anna,/ }).click();
+  await page.getByRole("button", { name: "Karte 0" }).click();
+  await page.getByRole("button", { name: "Karte +2" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await page.getByRole("button", { name: /^Ben,/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Karte 0", exact: true }),
+  ).toBeVisible();
+});

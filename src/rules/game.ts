@@ -1,4 +1,4 @@
-import { type Result, roundScore } from "./score";
+import { type Card, isFlip7, type Result, roundScore } from "./score";
 
 /** Player id -> result. */
 type Round = Record<string, Result>;
@@ -54,6 +54,41 @@ export function setResult(
   if (!game.players.includes(id)) return game;
   const { [id]: _, ...rest } = game.current;
   return { ...game, current: result ? { ...rest, [id]: result } : rest };
+}
+
+/** The explicit empty result: no cards, 0 points, not a bust. */
+export const EMPTY: Result = { numbers: [], modifiers: [] };
+
+/** Copies of a card per round: one 0, one 1, n of each n from 2 to 12, one per modifier; doubled from 19 players (two decks). */
+export function copies(game: Game, card: Card): number {
+  const base = typeof card === "number" ? Math.max(1, card) : 1;
+  return game.players.length >= 19 ? base * 2 : base;
+}
+
+/** Why a card cannot be added for a player: used up (held by `by`) or a second Flip 7. */
+export type Block =
+  { kind: "taken"; by: string[] } | { kind: "flip7"; by: string };
+
+const holds = (r: Result | undefined, card: Card): boolean =>
+  !!r &&
+  !("bust" in r) &&
+  (typeof card === "number"
+    ? r.numbers.includes(card)
+    : r.modifiers.includes(card));
+
+/** A block if the player cannot take the card now; null if free, or already held (so it can be put back). */
+export function blockedCard(game: Game, id: string, card: Card): Block | null {
+  const r = game.current[id];
+  if (holds(r, card)) return null;
+  const by = game.players.filter(
+    (p) => p !== id && holds(game.current[p], card),
+  );
+  if (by.length >= copies(game, card)) return { kind: "taken", by };
+  const mine = r && !("bust" in r) ? r.numbers.length : 0;
+  const other = game.players.find((p) => p !== id && isFlip7(game.current[p]));
+  if (typeof card === "number" && mine === 6 && other)
+    return { kind: "flip7", by: other };
+  return null;
 }
 
 /** Players without a result in the open round, in seat order. */
