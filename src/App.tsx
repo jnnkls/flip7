@@ -7,6 +7,7 @@ import { Podium } from "./Podium";
 import { RunningGame } from "./RunningGame";
 import { finish, type Game } from "./rules/game";
 import type { Player } from "./rules/player";
+import { Stats } from "./Stats";
 import { archiveGame, drop, load, save } from "./storage";
 
 export function App() {
@@ -16,6 +17,7 @@ export function App() {
   const [done, setDone] = useState<Game | null>(null);
   const [rematch, setRematch] = useState<string[]>([]);
   const [finishes, setFinishes] = useState(0);
+  const [stats, setStats] = useState<Player | null>(null);
 
   useEffect(() => {
     load<Game | null>("game", null).then(setGame, () =>
@@ -102,8 +104,16 @@ export function App() {
             />
           )
         )}
+        {stats && (
+          <Stats
+            key={`s${finishes}`}
+            player={stats}
+            onClose={() => setStats(null)}
+          />
+        )}
         <Players
           key={finishes}
+          onStats={setStats}
           inGame={game?.players ?? []}
           onChange={setPlayers}
         />

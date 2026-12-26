@@ -39,7 +39,9 @@ export function Badge({ p }: { p: Player }) {
 export function Players({
   inGame,
   onChange,
+  onStats,
 }: {
+  onStats: (p: Player) => void;
   /** Ids of players in the running game; they cannot be deleted or archived. */
   inGame: string[];
   onChange: (players: Player[]) => void;
@@ -129,6 +131,14 @@ export function Players({
     <li key={p.id} className="flex items-center gap-3 py-1">
       <Badge p={p} />
       <span className="flex-1 truncate text-lg font-bold">{p.name}</span>
+      <button
+        type="button"
+        className={btn}
+        aria-label={`Statistik von ${p.name}`}
+        onClick={() => onStats(p)}
+      >
+        📊
+      </button>
       {actions}
     </li>
   );

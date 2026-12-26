@@ -458,3 +458,33 @@ test("history: empty state, finished game listed, opened, deleted", async ({
   await page.getByRole("button", { name: "Spiel löschen" }).click();
   await expect(page.getByText(/Noch keine beendeten Spiele/)).toBeVisible();
 });
+
+test("statistics: empty state, finished game counted, updated by deleting", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await page.getByRole("button", { name: "Statistik von Anna" }).click();
+  await expect(page.getByText(/noch kein beendetes Spiel/)).toBeVisible();
+  await page.getByRole("button", { name: "Statistik schließen" }).click();
+
+  await seed(page, { Anna: 12, Ben: 1 }, 17);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Spiel beenden" }).click();
+  await page.getByRole("button", { name: "Schließen" }).click();
+
+  const open = page.getByRole("button", { name: "Statistik von Anna" });
+  expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await open.click();
+  await expect(page.getByText("Siegquote")).toBeVisible();
+  await expect(page.getByText("100 %").first()).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /Endstände der letzten 1 Spiele.*204/ }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: /Anna, Ben, Gewinner Anna/ }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Spiel löschen" }).click();
+  await expect(page.getByText(/noch kein beendetes Spiel/)).toBeVisible();
+});
