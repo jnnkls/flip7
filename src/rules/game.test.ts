@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { dealerOf, move, startGame, totals } from "./game";
+import {
+  closeRound,
+  dealerOf,
+  missing,
+  move,
+  setResult,
+  startGame,
+  totals,
+} from "./game";
 
 describe("startGame", () => {
   it("needs at least 2 players", () => {
@@ -20,6 +28,7 @@ describe("startGame", () => {
       players: ["a", "b"],
       dealer: 1,
       rounds: [],
+      current: {},
     });
   });
 });
@@ -38,7 +47,8 @@ describe("move", () => {
 });
 
 describe("dealerOf / totals", () => {
-  const game = { players: ["a", "b", "c"], dealer: 2, rounds: [] };
+  const game = { players: ["a", "b", "c"], dealer: 2, rounds: [], current: {} };
+  const cards = (...numbers: number[]) => ({ numbers, modifiers: [] });
   it("passes the deal on each round", () => {
     expect(dealerOf(game)).toBe("c");
     expect(dealerOf(game, 1)).toBe("a");
@@ -50,10 +60,38 @@ describe("dealerOf / totals", () => {
       totals({
         ...game,
         rounds: [
-          { a: 10, b: 5 },
-          { a: 3, c: 7 },
+          { a: cards(10), b: cards(5) },
+          { a: cards(3), c: { bust: true as const } },
         ],
       }),
-    ).toEqual({ a: 13, b: 5, c: 7 });
+    ).toEqual({ a: 13, b: 5, c: 0 });
+  });
+});
+
+describe("recording a round", () => {
+  const game = startGame(["a", "b", "c"], 0) as NonNullable<
+    ReturnType<typeof startGame>
+  >;
+  const cards = (...numbers: number[]) => ({ numbers, modifiers: [] });
+
+  it("saves results in any order and lets them change or clear", () => {
+    const g1 = setResult(game, "c", cards(4));
+    expect(missing(g1)).toEqual(["a", "b"]);
+    const g2 = setResult(g1, "c", { bust: true });
+    expect(g2.current.c).toEqual({ bust: true });
+    expect(missing(setResult(g2, "c", undefined))).toEqual(["a", "b", "c"]);
+    expect(setResult(game, "x", cards(1))).toBe(game);
+  });
+
+  it("closes only when everyone has a result, then moves the dealer on", () => {
+    let g = setResult(setResult(game, "a", cards(5, 6)), "b", {
+      bust: true,
+    });
+    expect(closeRound(g)).toBeNull();
+    g = setResult(g, "c", cards(0));
+    const closed = closeRound(g);
+    expect(closed?.current).toEqual({});
+    expect(closed && totals(closed)).toEqual({ a: 11, b: 0, c: 0 });
+    expect(closed && dealerOf(closed)).toBe("b");
   });
 });

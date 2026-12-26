@@ -10,6 +10,35 @@ const COLORS = [
   "bg-fuchsia-400",
 ];
 
+/** A selectable virtual card; number cards get their colour, modifiers stay neutral. */
+export function CardButton({
+  card,
+  selected,
+  disabled,
+  onToggle,
+}: {
+  card: number | string;
+  selected: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+}) {
+  const label = String(card).replace("x", "×");
+  const colour =
+    typeof card === "number" ? COLORS[card % COLORS.length] : "bg-paper";
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={`Karte ${label}`}
+      disabled={disabled}
+      onClick={onToggle}
+      className={`flex min-h-14 items-center justify-center rounded-xl border-4 border-ink font-display text-2xl font-black disabled:opacity-40 ${colour} ${colour === "bg-paper" ? "text-ink" : "text-card-ink"} ${selected ? "-translate-y-1 shadow-[3px_3px_0_var(--ink)] ring-4 ring-accent" : ""}`}
+    >
+      {label}
+    </button>
+  );
+}
+
 /** A virtual number card in the app's own retro style (no official artwork). */
 export function Card({ value, tilt = 0 }: { value: number; tilt?: number }) {
   return (

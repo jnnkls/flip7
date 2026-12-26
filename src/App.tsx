@@ -61,6 +61,7 @@ export function App() {
           <RunningGame
             game={game}
             players={players}
+            onChange={(g) => change(() => save("game", g), g)}
             onDiscard={() => change(() => drop("game"), null)}
           />
         ) : (

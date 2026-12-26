@@ -1,5 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { roundScore } from "./score";
+import { isFlip7, roundScore, toggleCard } from "./score";
+
+describe("toggleCard", () => {
+  it("adds each card once and removes it on the second tap", () => {
+    const r = toggleCard(toggleCard(undefined, 5), "x2");
+    expect(r).toEqual({ numbers: [5], modifiers: ["x2"] });
+    expect(toggleCard(r, 5)).toEqual({ numbers: [], modifiers: ["x2"] });
+    expect(toggleCard(toggleCard(undefined, "+2"), "+2")).toBeUndefined();
+  });
+
+  it("lets an eighth number card not be selected and detects the Flip 7", () => {
+    let r = undefined as ReturnType<typeof toggleCard>;
+    for (const n of [0, 1, 2, 3, 4, 5, 6]) r = toggleCard(r, n);
+    expect(isFlip7(r)).toBe(true);
+    expect(toggleCard(r, 7)).toEqual(r);
+    expect(isFlip7(toggleCard(r, 6))).toBe(false);
+    expect(isFlip7({ bust: true })).toBe(false);
+  });
+
+  it("starts fresh from a bust", () => {
+    expect(toggleCard({ bust: true }, 3)).toEqual({
+      numbers: [3],
+      modifiers: [],
+    });
+  });
+});
+
+describe("roundScore, order of operations", () => {
+  it("doubles numbers only, then adds modifiers, then the Flip 7 bonus", () => {
+    expect(
+      roundScore({
+        numbers: [0, 1, 2, 3, 4, 5, 6],
+        modifiers: ["x2", "+10"],
+      }),
+    ).toBe(42 + 10 + 15);
+  });
+});
 
 describe("roundScore", () => {
   it("sums number cards", () => {

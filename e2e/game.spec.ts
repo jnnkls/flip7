@@ -39,7 +39,9 @@ test("start, reorder, resume after reload, lock players, discard", async ({
   await page.reload();
   await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
   await expect(page.getByRole("heading", { name: "Runde 1" })).toBeVisible();
-  const rows = page.getByRole("listitem").filter({ hasText: "Punkte" });
+  const rows = page
+    .getByRole("listitem")
+    .filter({ hasText: "Noch kein Ergebnis" });
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText("Anna");
   await expect(rows.nth(1)).toContainText("Cleo");
@@ -63,4 +65,66 @@ test("start, reorder, resume after reload, lock players, discard", async ({
   await expect(
     page.getByRole("button", { name: "Anna entfernen" }),
   ).toBeEnabled();
+});
+
+test("record a round: cards, bust, Flip 7, change, close", async ({ page }) => {
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await page.getByRole("checkbox", { name: /Anna/ }).check();
+  await page.getByRole("checkbox", { name: /Ben/ }).check();
+  await page.getByLabel("Erster Geber").selectOption({ label: "Anna" });
+  await page.getByRole("button", { name: "Spiel starten" }).click();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+
+  const close = page.getByRole("button", { name: "Runde abschließen" });
+  await expect(close).toBeDisabled();
+  await expect(page.getByText("Es fehlt noch: Anna, Ben")).toBeVisible();
+
+  // Anna: ×2 on 3 and 5, then +4 = 20; a result can be changed, and a card toggled off.
+  await page.getByRole("button", { name: /^Anna,/ }).click();
+  for (const card of ["3", "5", "×2", "+4", "9"]) {
+    await page.getByRole("button", { name: `Karte ${card}` }).click();
+    await expect(
+      page.getByRole("button", { name: `Karte ${card}` }),
+    ).toHaveAttribute("aria-pressed", "true");
+  }
+  await page.getByRole("button", { name: "Karte 9" }).click();
+  await expect(page.getByText("20 Punkte in dieser Runde")).toBeVisible();
+
+  // Flip 7: seven number cards, the eighth is locked.
+  for (const n of [0, 1, 2, 4]) {
+    await page.getByRole("button", { name: `Karte ${n}`, exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: `Karte ${n}`, exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+  }
+  await expect(page.getByText("Flip 7! +15 Punkte")).toHaveCount(0);
+  await page.getByRole("button", { name: "Karte 6" }).click();
+  await expect(page.getByText("Flip 7! +15 Punkte")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Karte 12" })).toBeDisabled();
+  await page.getByRole("button", { name: "Fertig" }).click();
+
+  // Ben: bust in one tap.
+  await page.getByRole("button", { name: /^Ben,/ }).click();
+  await page.getByRole("button", { name: "Verzockt" }).click();
+  await expect(page.getByText("Verzockt: 0 Punkte")).toBeVisible();
+  await page.getByRole("button", { name: "Fertig" }).click();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Ben,.*verzockt/ }),
+  ).toBeVisible();
+  await expect(close).toBeEnabled();
+  await close.click();
+
+  await expect(
+    page.getByText(/Runde 1 abgeschlossen. Neuer Geber: Ben/),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Runde 2" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^Anna, 61 Punkte/ }),
+  ).toBeVisible();
+  await expect(close).toBeDisabled();
 });
