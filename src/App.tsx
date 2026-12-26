@@ -1,4 +1,5 @@
 import { Card } from "./Card";
+import { Players } from "./Players";
 
 export function App() {
   return (
@@ -21,6 +22,7 @@ export function App() {
           Hier erscheinen bald deine Spieler und Spiele. Inoffizielle App: Zum
           Spielen brauchst du das echte Kartenspiel.
         </p>
+        <Players />
       </main>
 
       <footer className="py-6 text-center text-sm">

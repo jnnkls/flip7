@@ -40,5 +40,6 @@ Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/d
 - Done: 13 tickets published as sub-issues of the spec (#2 to #14) with native blocking edges; start with #2.
 - Done: unattended ticket runner; `lefthook.yml` is prepared, `npm run check` comes with #2.
 - Done (#2): installable offline app shell (home empty state, retro card, dark mode, footer), German README with the unofficial notice, check command, CI, Dependabot, `roundScore` as first rule.
-- Open: remaining tickets (#3 to #14); custom domain in GitHub Pages first, then the CNAME `flip7` -> `jnnkls.github.io` (a dangling CNAME can be hijacked); GitHub Pages deploy workflow; run `lefthook install`; manual check of install and offline on a real iPhone; VoiceOver not checked on a device; CI installs gitleaks unpinned via `go install`.
+- Done (#4): manage players (`src/Players.tsx`, create/edit/delete/archive/reactivate, persisted in IndexedDB via `src/storage.ts`; `cleanName` and `removalFor` in `src/rules/player.ts`). No games exist yet, so the archive branch is only covered at the rules seam; the UI reads `games` from storage (empty) until a later ticket writes them.
+- Open: remaining tickets (#3, #5 to #14); custom domain in GitHub Pages first, then the CNAME `flip7` -> `jnnkls.github.io` (a dangling CNAME can be hijacked); GitHub Pages deploy workflow; run `lefthook install`; manual check of install and offline on a real iPhone; VoiceOver not checked on a device; CI installs gitleaks unpinned via `go install`.
 - Later: backend with accounts and live sync.
