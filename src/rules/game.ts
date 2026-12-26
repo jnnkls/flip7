@@ -45,6 +45,14 @@ export function totals(game: Game): Record<string, number> {
   );
 }
 
+/** Player ids by total, highest first; equal totals keep seat order. */
+export function ranking(
+  game: Game,
+  sums: Record<string, number> = totals(game),
+): string[] {
+  return [...game.players].sort((a, b) => (sums[b] ?? 0) - (sums[a] ?? 0));
+}
+
 /** Sets or (with undefined) clears a seated player's result in the open round. */
 export function setResult(
   game: Game,

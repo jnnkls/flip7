@@ -8,6 +8,7 @@ import {
   missing,
   move,
   putRound,
+  ranking,
   setResult,
   startGame,
   totals,
@@ -195,5 +196,21 @@ describe("correcting a closed round", () => {
   it("keeps one result per player when one is cleared", () => {
     const next = putRound(open, 0, setResult(view, "b", undefined));
     expect(next.rounds[0]?.b).toEqual(EMPTY);
+  });
+});
+
+describe("ranking", () => {
+  const card = (n: number) => ({ numbers: [n], modifiers: [] });
+  const g = {
+    ...(startGame(["a", "b", "c"], 0) as NonNullable<
+      ReturnType<typeof startGame>
+    >),
+    rounds: [{ a: card(1), b: card(5), c: card(5) }],
+  };
+  it("orders by total, ties keep seat order", () => {
+    expect(ranking(g)).toEqual(["b", "c", "a"]);
+  });
+  it("can rank earlier totals", () => {
+    expect(ranking(g, { a: 3, b: 1, c: 2 })).toEqual(["a", "c", "b"]);
   });
 });

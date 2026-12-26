@@ -119,6 +119,18 @@ test("record a round: cards, bust, Flip 7, change, close", async ({ page }) => {
   await expect(close).toBeEnabled();
   await close.click();
 
+  // Ranking: Anna 61 with a Flip 7, Ben busted; tap skips, tap again continues.
+  await expect(
+    page.getByRole("heading", { name: "Runde 1: Zwischenstand" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Animation überspringen" }).click();
+  await expect(page.getByText("+61 · Flip 7")).toBeVisible();
+  await expect(page.getByText("Verzockt 💥")).toBeVisible();
+  await expect(
+    page.getByRole("progressbar", { name: "Anna: 61 von 200" }),
+  ).toHaveAttribute("aria-valuenow", "61");
+  await page.getByRole("button", { name: "Nächste Runde" }).click();
+
   await expect(
     page.getByText(/Runde 1 abgeschlossen. Neuer Geber: Ben/),
   ).toBeVisible();
@@ -180,6 +192,53 @@ test("impossible results: locked card names the holder, empty result confirms", 
   ).toBeVisible();
 });
 
+async function playRound1(page: import("@playwright/test").Page) {
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await page.getByRole("checkbox", { name: /Anna/ }).check();
+  await page.getByRole("checkbox", { name: /Ben/ }).check();
+  await page.getByRole("button", { name: "Spiel starten" }).click();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+  await page.getByRole("button", { name: /^Anna,/ }).click();
+  await page.getByRole("button", { name: "Karte 5" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await page.getByRole("button", { name: /^Ben,/ }).click();
+  await page.getByRole("button", { name: "Karte 9" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await page.getByRole("button", { name: "Runde abschließen" }).click();
+}
+
+test("ranking: reduced motion shows the final state at once", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await playRound1(page);
+  await expect(
+    page.getByRole("progressbar", { name: "Ben: 9 von 200" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Nächste Runde" }),
+  ).toBeVisible();
+  // Rows keep seat order in the DOM; Ben (9) sits above Anna (5) on screen.
+  const y = async (name: string) =>
+    (await page.getByRole("progressbar", { name }).boundingBox())?.y ?? 0;
+  expect(await y("Ben: 9 von 200")).toBeLessThan(await y("Anna: 5 von 200"));
+});
+
+test("ranking: reload during the animation loses nothing", async ({ page }) => {
+  await playRound1(page);
+  await expect(
+    page.getByRole("button", { name: "Animation überspringen" }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+  await expect(page.getByRole("heading", { name: "Runde 2" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^Ben, 9 Punkte/ }),
+  ).toBeVisible();
+});
+
 test("correct an earlier round: limits, totals, open round kept, reload", async ({
   page,
 }) => {
@@ -199,6 +258,8 @@ test("correct an earlier round: limits, totals, open round kept, reload", async 
   await page.getByRole("button", { name: "Karte 1", exact: true }).click();
   await page.getByRole("button", { name: "Fertig" }).click();
   await page.getByRole("button", { name: "Runde abschließen" }).click();
+  await page.getByRole("button", { name: "Animation überspringen" }).click();
+  await page.getByRole("button", { name: "Nächste Runde" }).click();
 
   // Open round 2: Anna has a 3 already.
   await page.getByRole("button", { name: /^Anna,/ }).click();

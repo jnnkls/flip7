@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CardButton } from "./Card";
 import { Badge, btn } from "./Players";
+import { Ranking } from "./Ranking";
 import {
   blockedCard,
   closeRound,
@@ -40,6 +41,8 @@ export function RunningGame({
   const [editing, setEditing] = useState<string | null>(null);
   const [closed, setClosed] = useState("");
   const [note, setNote] = useState("");
+  // The round is already saved when this shows, so a reload during the animation loses nothing.
+  const [ranked, setRanked] = useState(false);
   // Index of the closed round being corrected; entry and limits then run on a view of it.
   const [past, setPast] = useState<number | null>(null);
   const view = past === null ? null : viewRound(game, past);
@@ -61,6 +64,7 @@ export function RunningGame({
       `Runde ${next.rounds.length} abgeschlossen. Neuer Geber: ${nameOf(dealerOf(next))}.`,
     );
     onChange(next);
+    setRanked(true);
   };
 
   const editor = editing && g.players.includes(editing) ? editing : null;
@@ -91,6 +95,20 @@ export function RunningGame({
     )
       change(setResult(g, editor, EMPTY));
   };
+
+  if (ranked && game.rounds.length)
+    return (
+      <section aria-labelledby="game-h" className="w-full text-left">
+        <h2 id="game-h" className="font-display text-2xl font-bold">
+          {`Runde ${game.rounds.length}: Zwischenstand`}
+        </h2>
+        <Ranking
+          game={game}
+          players={players}
+          onNext={() => setRanked(false)}
+        />
+      </section>
+    );
 
   return (
     <section aria-labelledby="game-h" className="w-full text-left">
