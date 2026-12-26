@@ -5,16 +5,77 @@ import {
   copies,
   dealerOf,
   EMPTY,
+  finish,
   missing,
   move,
+  placements,
   putRound,
   ranking,
   setResult,
   startGame,
+  status,
   totals,
   viewRound,
 } from "./game";
-import type { Modifier } from "./score";
+import type { Modifier, Result } from "./score";
+
+describe("status / placements / finish", () => {
+  // A result worth n points (1..12): a single number card.
+  const pts = (n: number): Result => ({ numbers: [n], modifiers: [] });
+  const mk = (rounds: Record<string, number>[]) => ({
+    players: ["a", "b", "c"],
+    dealer: 0,
+    rounds: rounds.map((x) =>
+      Object.fromEntries(Object.entries(x).map(([k, v]) => [k, pts(v)])),
+    ),
+    current: {},
+  });
+  const many = (n: number, round: Record<string, number>) =>
+    Array.from({ length: n }, () => round);
+  it("is open below 200 and without rounds", () => {
+    expect(status(mk([])).kind).toBe("open");
+    expect(status(mk([{ a: 12 }])).kind).toBe("open");
+  });
+  it("decides on a sole leader at 200+", () => {
+    expect(status(mk(many(17, { a: 12, b: 1 })))).toEqual({
+      kind: "decided",
+      winner: "a",
+      total: 204,
+    });
+  });
+  it("is a tie when the top is shared at 200+", () => {
+    expect(status(mk(many(20, { a: 10, b: 10, c: 1 })))).toEqual({
+      kind: "tie",
+      players: ["a", "b"],
+      total: 200,
+    });
+  });
+  it("re-runs on a correction and keeps later rounds", () => {
+    const g = mk(many(17, { a: 12, b: 1 }));
+    const fixed = putRound(g, 0, { ...g, current: { a: EMPTY, b: pts(12) } });
+    expect(fixed.rounds).toHaveLength(17);
+    expect(status(fixed).kind).toBe("open");
+  });
+  it("shares ranks for equal totals", () => {
+    const g = {
+      players: ["a", "b", "c", "d"],
+      dealer: 0,
+      rounds: [{ a: pts(9), b: pts(5), c: pts(5), d: pts(1) }],
+      current: {},
+    };
+    expect(placements(g)).toEqual([
+      { id: "a", rank: 1 },
+      { id: "b", rank: 2 },
+      { id: "c", rank: 2 },
+      { id: "d", rank: 4 },
+    ]);
+  });
+  it("finishes only a decided game", () => {
+    expect(finish(mk([{ a: 5 }]))).toBeNull();
+    const g = { ...mk(many(17, { a: 12, b: 1 })), current: { a: pts(3) } };
+    expect(finish(g)?.current).toEqual({});
+  });
+});
 
 describe("startGame", () => {
   it("needs at least 2 players", () => {

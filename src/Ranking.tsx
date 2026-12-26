@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { Badge } from "./Players";
-import { type Game, ranking, totals } from "./rules/game";
+import { type Game, ranking, TARGET, totals } from "./rules/game";
 import type { Player } from "./rules/player";
 import { isFlip7, roundScore } from "./rules/score";
 
-const TARGET = 200;
 const ROW = 76; // px per row
 const DURATION = 1800; // ms
 

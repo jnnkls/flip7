@@ -50,6 +50,19 @@ body {
   animation: deal 0.5s ease-out backwards;
 }
 
+@keyframes confetti {
+  from {
+    transform: translateY(-1rem) rotate(0deg);
+  }
+  to {
+    transform: translateY(105dvh) rotate(720deg);
+  }
+}
+
+.confetti {
+  animation: confetti 3.5s ease-in both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .deal {
     animation: none;

@@ -11,6 +11,7 @@ import {
   missing,
   putRound,
   setResult,
+  status,
   totals,
   viewRound,
 } from "./rules/game";
@@ -31,9 +32,11 @@ export function RunningGame({
   players,
   onChange,
   onDiscard,
+  onFinish,
 }: {
   game: Game;
   players: Player[];
+  onFinish: () => void;
   onChange: (game: Game) => void;
   onDiscard: () => void;
 }) {
@@ -50,6 +53,7 @@ export function RunningGame({
   const change = (next: Game) =>
     onChange(view && past !== null ? putRound(game, past, next) : next);
   const sums = totals(game);
+  const outcome = status(game);
   const dealer = dealerOf(game, view ? (past ?? 0) : undefined);
   const nameOf = (id: string) => players.find((x) => x.id === id)?.name ?? "";
   const todo = missing(game);
@@ -244,6 +248,32 @@ export function RunningGame({
           {closed && !view && (
             <p role="status" className="mt-2 font-bold">
               {closed}
+            </p>
+          )}
+          {!view && outcome.kind === "decided" && (
+            <div role="status" className="mt-2 font-bold">
+              <p>
+                {`${nameOf(outcome.winner)} führt allein mit ${outcome.total} Punkten: Das Spiel ist entschieden. Du kannst Runden noch korrigieren.`}
+              </p>
+              <button
+                type="button"
+                className={`${btn} mt-2 bg-accent text-bg`}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Spiel beenden? Danach lässt es sich nicht mehr ändern.",
+                    )
+                  )
+                    onFinish();
+                }}
+              >
+                Spiel beenden
+              </button>
+            </div>
+          )}
+          {!view && outcome.kind === "tie" && (
+            <p role="status" className="mt-2 font-bold">
+              {`Gleichstand an der Spitze mit ${outcome.total} Punkten (${outcome.players.map(nameOf).join(" und ")}): Noch eine Runde für alle.`}
             </p>
           )}
           {!view && todo.length > 0 && (

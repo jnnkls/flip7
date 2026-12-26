@@ -53,6 +53,40 @@ export function ranking(
   return [...game.players].sort((a, b) => (sums[b] ?? 0) - (sums[a] ?? 0));
 }
 
+export const TARGET = 200;
+
+/** After the closed rounds: nobody at 200 yet, a sole leader at 200+ (decided), or a tie at the top at 200+ (another round). */
+export type Status =
+  | { kind: "open" }
+  | { kind: "decided"; winner: string; total: number }
+  | { kind: "tie"; players: string[]; total: number };
+
+/** Derived from all closed rounds, so a correction of any round re-runs it. */
+export function status(game: Game): Status {
+  const sums = totals(game);
+  const top = Math.max(...game.players.map((id) => sums[id] ?? 0));
+  if (top < TARGET) return { kind: "open" };
+  const leaders = game.players.filter((id) => sums[id] === top);
+  return leaders.length === 1
+    ? { kind: "decided", winner: leaders[0] as string, total: top }
+    : { kind: "tie", players: leaders, total: top };
+}
+
+/** Final placement by total; equal totals share a rank (1, 2, 2, 4). */
+export function placements(game: Game): { id: string; rank: number }[] {
+  const sums = totals(game);
+  const order = ranking(game, sums);
+  return order.map((id) => ({
+    id,
+    rank: order.findIndex((o) => sums[o] === sums[id]) + 1,
+  }));
+}
+
+/** The game as finished (open round dropped), or null while it is not decided. */
+export function finish(game: Game): Game | null {
+  return status(game).kind === "decided" ? { ...game, current: {} } : null;
+}
+
 /** Sets or (with undefined) clears a seated player's result in the open round. */
 export function setResult(
   game: Game,

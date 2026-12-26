@@ -30,6 +30,23 @@ export async function drop(key: string): Promise<void> {
   });
 }
 
+/** Appends a finished game to the history and removes the running one in one transaction: all or nothing. */
+export async function archiveGame(game: unknown): Promise<void> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const req = store.get("games");
+    req.onsuccess = () => {
+      const games = Array.isArray(req.result) ? req.result : [];
+      store.put([...games, game], "games");
+      store.delete("game");
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 export async function save(key: string, value: unknown): Promise<void> {
   const db = await open();
   return new Promise((resolve, reject) => {

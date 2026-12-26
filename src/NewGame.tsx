@@ -5,12 +5,15 @@ import type { Player } from "./rules/player";
 
 export function NewGame({
   players,
+  initial = [],
   onStart,
 }: {
   players: Player[];
+  /** Pre-selected seat order, e.g. for a rematch. */
+  initial?: string[];
   onStart: (game: Game) => void;
 }) {
-  const [order, setOrder] = useState<string[]>([]);
+  const [order, setOrder] = useState<string[]>(initial);
   const [dealer, setDealer] = useState(""); // "" = draw at random
   const [dragging, setDragging] = useState<number | null>(null);
 

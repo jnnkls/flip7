@@ -209,6 +209,145 @@ async function playRound1(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Runde abschließen" }).click();
 }
 
+/** Stores a game with `n` rounds of the given card per player (by name), without playing them. */
+async function seed(
+  page: import("@playwright/test").Page,
+  cards: Record<string, number>,
+  n: number,
+) {
+  await page.evaluate(
+    async ([cards, n]) => {
+      const db = await new Promise<IDBDatabase>((res, rej) => {
+        const r = indexedDB.open("flip7", 1);
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+      const store = (m: IDBTransactionMode) =>
+        db.transaction("kv", m).objectStore("kv");
+      const players = await new Promise<{ id: string; name: string }[]>(
+        (res) => {
+          const r = store("readonly").get("players");
+          r.onsuccess = () => res(r.result);
+        },
+      );
+      const round = Object.fromEntries(
+        players.map((p) => [
+          p.id,
+          {
+            numbers: [(cards as Record<string, number>)[p.name]],
+            modifiers: [],
+          },
+        ]),
+      );
+      await new Promise<void>((res) => {
+        const tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(
+          {
+            players: players.map((p) => p.id),
+            dealer: 0,
+            rounds: Array.from({ length: n as number }, () => round),
+            current: {},
+          },
+          "game",
+        );
+        tx.oncomplete = () => res();
+      });
+    },
+    [cards, n] as const,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+}
+
+test("end of game: tie goes on, correction re-checks, podium, rematch", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await addPlayer(page, "Cleo");
+
+  await seed(page, { Anna: 10, Ben: 10, Cleo: 1 }, 20);
+  await expect(
+    page.getByText(/Gleichstand an der Spitze mit 200/),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Spiel beenden" })).toHaveCount(
+    0,
+  );
+
+  await seed(page, { Anna: 12, Ben: 5, Cleo: 5 }, 17);
+  await expect(page.getByText(/Anna führt allein mit 204/)).toBeVisible();
+
+  // Correcting round 1 re-runs the check and keeps the other 16 rounds.
+  await page.getByRole("button", { name: "Runde 1 korrigieren" }).click();
+  await page.getByRole("button", { name: /^Anna,/ }).click();
+  await page.getByRole("button", { name: "Karte 12" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await page.getByRole("button", { name: "Zurück" }).click();
+  // 192 points: no longer decided, the game goes on.
+  await expect(page.getByText(/Anna führt allein/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Spiel beenden" })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "Runde 1 korrigieren" }).click();
+  await page.getByRole("button", { name: /^Anna,/ }).click();
+  await page.getByRole("button", { name: "Karte 12" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await page.getByRole("button", { name: "Zurück" }).click();
+  await expect(page.getByText(/Anna führt allein mit 204/)).toBeVisible();
+
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Spiel beenden" }).click();
+  await expect(
+    page.getByRole("heading", { name: /Spiel beendet: Anna gewinnt/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("listitem", { name: /^Platz 1: Anna/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("listitem", { name: /^Platz 2: Ben/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("listitem", { name: /^Platz 2: Cleo/ }),
+  ).toBeVisible();
+
+  // Locked and stored: no game runs any more, also after a reload.
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Spiel fortsetzen" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Spiel starten" }),
+  ).toBeVisible();
+  // Players in a finished game are archived, not deleted.
+  await expect(
+    page.getByRole("button", { name: "Anna entfernen" }),
+  ).toBeEnabled();
+});
+
+test("end of game: podium, rematch with the same players, reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await seed(page, { Anna: 12, Ben: 1 }, 17);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Spiel beenden" }).click();
+  await expect(page.getByRole("button", { name: "Revanche" })).toBeVisible();
+  const box = await page
+    .getByRole("button", { name: "Revanche" })
+    .boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  await page.getByRole("button", { name: "Revanche" }).click();
+  await expect(page.getByRole("checkbox", { name: /Anna/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Ben/ })).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "Spiel starten" }),
+  ).toBeEnabled();
+});
+
 test("ranking: reduced motion shows the final state at once", async ({
   page,
 }) => {

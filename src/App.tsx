@@ -2,15 +2,19 @@ import { useEffect, useState } from "react";
 import { Card } from "./Card";
 import { NewGame } from "./NewGame";
 import { Players } from "./Players";
+import { Podium } from "./Podium";
 import { RunningGame } from "./RunningGame";
-import type { Game } from "./rules/game";
+import { finish, type Game } from "./rules/game";
 import type { Player } from "./rules/player";
-import { drop, load, save } from "./storage";
+import { archiveGame, drop, load, save } from "./storage";
 
 export function App() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [game, setGame] = useState<Game | null | undefined>(undefined);
   const [failure, setFailure] = useState("");
+  const [done, setDone] = useState<Game | null>(null);
+  const [rematch, setRematch] = useState<string[]>([]);
+  const [finishes, setFinishes] = useState(0);
 
   useEffect(() => {
     load<Game | null>("game", null).then(setGame, () =>
@@ -24,10 +28,12 @@ export function App() {
     try {
       await write();
       setGame(next);
+      return true;
     } catch {
       setFailure(
         "Die Änderung wurde nicht gespeichert. Bitte versuch es noch einmal.",
       );
+      return false;
     }
   };
 
@@ -63,16 +69,42 @@ export function App() {
             players={players}
             onChange={(g) => change(() => save("game", g), g)}
             onDiscard={() => change(() => drop("game"), null)}
+            onFinish={async () => {
+              const fin = finish(game);
+              if (!fin) return;
+              if (await change(() => archiveGame(fin), null)) {
+                setDone(fin);
+                setFinishes((n) => n + 1);
+              }
+            }}
+          />
+        ) : done ? (
+          <Podium
+            game={done}
+            players={players}
+            onRematch={() => {
+              setRematch(done.players);
+              setDone(null);
+            }}
+            onClose={() => setDone(null)}
           />
         ) : (
           game === null && (
             <NewGame
               players={players}
-              onStart={(g) => change(() => save("game", g), g)}
+              initial={rematch}
+              onStart={(g) => {
+                setRematch([]);
+                return change(() => save("game", g), g);
+              }}
             />
           )
         )}
-        <Players inGame={game?.players ?? []} onChange={setPlayers} />
+        <Players
+          key={finishes}
+          inGame={game?.players ?? []}
+          onChange={setPlayers}
+        />
       </main>
 
       <footer className="py-6 text-center text-sm">
