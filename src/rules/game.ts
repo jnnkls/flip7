@@ -101,3 +101,18 @@ export function closeRound(game: Game): Game | null {
   if (missing(game).length) return null;
   return { ...game, rounds: [...game.rounds, game.current], current: {} };
 }
+
+/** The game with closed round `i` in the place of the open one, so entry and limits work on it unchanged. Null if there is no such round. */
+export function viewRound(game: Game, i: number): Game | null {
+  const r = game.rounds[i];
+  return r ? { ...game, current: r } : null;
+}
+
+/** Writes an edited view of round `i` back; the open round is kept. A cleared result becomes the empty result, as a closed round has one per player. */
+export function putRound(game: Game, i: number, view: Game): Game {
+  if (!game.rounds[i]) return game;
+  const round = Object.fromEntries(
+    game.players.map((id) => [id, view.current[id] ?? EMPTY]),
+  );
+  return { ...game, rounds: game.rounds.map((r, j) => (j === i ? round : r)) };
+}

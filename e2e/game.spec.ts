@@ -179,3 +179,47 @@ test("impossible results: locked card names the holder, empty result confirms", 
     page.getByRole("button", { name: "Karte 0", exact: true }),
   ).toBeVisible();
 });
+
+test("correct an earlier round: limits, totals, open round kept, reload", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await page.getByRole("checkbox", { name: /Anna/ }).check();
+  await page.getByRole("checkbox", { name: /Ben/ }).check();
+  await page.getByRole("button", { name: "Spiel starten" }).click();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+
+  // Round 1: Anna 5, Ben 1.
+  await page.getByRole("button", { name: /^Anna,/ }).click();
+  await page.getByRole("button", { name: "Karte 5" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await page.getByRole("button", { name: /^Ben,/ }).click();
+  await page.getByRole("button", { name: "Karte 1", exact: true }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await page.getByRole("button", { name: "Runde abschließen" }).click();
+
+  // Open round 2: Anna has a 3 already.
+  await page.getByRole("button", { name: /^Anna,/ }).click();
+  await page.getByRole("button", { name: "Karte 3" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+
+  await page.getByRole("button", { name: "Runde 1 korrigieren" }).click();
+  await page.getByRole("button", { name: /^Anna,/ }).click();
+  // Ben holds the 1 in round 1, so it is locked here; the 3 of round 2 is not.
+  await expect(
+    page.getByRole("button", { name: "Karte 1, gesperrt" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Karte 3" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Anna, 8 Punkte/ }),
+  ).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Anna, 8 Punkte, 3 in dieser Runde/ }),
+  ).toBeVisible();
+});

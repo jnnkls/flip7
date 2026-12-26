@@ -7,9 +7,11 @@ import {
   EMPTY,
   missing,
   move,
+  putRound,
   setResult,
   startGame,
   totals,
+  viewRound,
 } from "./game";
 import type { Modifier } from "./score";
 
@@ -164,5 +166,34 @@ describe("impossible results", () => {
     const two = setResult(mk(19), "p0", cards([1, 2, 3, 4, 5, 6, 7]));
     const six = setResult(two, "p1", cards([8, 9, 10, 11, 12, 0]));
     expect(blockedCard(six, "p1", 1)).toEqual({ kind: "flip7", by: "p0" });
+  });
+});
+
+describe("correcting a closed round", () => {
+  const cards = (...numbers: number[]) => ({ numbers, modifiers: [] });
+  const start = startGame(["a", "b"], 0) as NonNullable<
+    ReturnType<typeof startGame>
+  >;
+  const closed = closeRound(
+    setResult(setResult(start, "a", cards(5)), "b", cards(1)),
+  ) as NonNullable<ReturnType<typeof closeRound>>;
+  const open = setResult(closed, "a", cards(0));
+  const view = viewRound(open, 0) as NonNullable<ReturnType<typeof viewRound>>;
+
+  it("recalculates totals and keeps the open round", () => {
+    const next = putRound(open, 0, setResult(view, "a", { bust: true }));
+    expect(totals(next)).toEqual({ a: 0, b: 1 });
+    expect(next.current).toEqual(open.current);
+    expect(viewRound(open, 1)).toBeNull();
+  });
+
+  it("applies the entry limits to the closed round only", () => {
+    expect(blockedCard(view, "a", 1)).toEqual({ kind: "taken", by: ["b"] });
+    expect(blockedCard(view, "a", 0)).toBeNull(); // only held in the open round
+  });
+
+  it("keeps one result per player when one is cleared", () => {
+    const next = putRound(open, 0, setResult(view, "b", undefined));
+    expect(next.rounds[0]?.b).toEqual(EMPTY);
   });
 });

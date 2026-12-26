@@ -8,8 +8,10 @@ import {
   EMPTY,
   type Game,
   missing,
+  putRound,
   setResult,
   totals,
+  viewRound,
 } from "./rules/game";
 import type { Player } from "./rules/player";
 import {
@@ -38,8 +40,14 @@ export function RunningGame({
   const [editing, setEditing] = useState<string | null>(null);
   const [closed, setClosed] = useState("");
   const [note, setNote] = useState("");
+  // Index of the closed round being corrected; entry and limits then run on a view of it.
+  const [past, setPast] = useState<number | null>(null);
+  const view = past === null ? null : viewRound(game, past);
+  const g = view ?? game;
+  const change = (next: Game) =>
+    onChange(view && past !== null ? putRound(game, past, next) : next);
   const sums = totals(game);
-  const dealer = dealerOf(game);
+  const dealer = dealerOf(game, view ? (past ?? 0) : undefined);
   const nameOf = (id: string) => players.find((x) => x.id === id)?.name ?? "";
   const todo = missing(game);
   const discard = () => {
@@ -55,13 +63,13 @@ export function RunningGame({
     onChange(next);
   };
 
-  const editor = editing && game.players.includes(editing) ? editing : null;
-  const result = editor ? game.current[editor] : undefined;
+  const editor = editing && g.players.includes(editing) ? editing : null;
+  const result = editor ? g.current[editor] : undefined;
   const held = result && !("bust" in result) ? result : null;
   const isEmpty = !!held && !held.numbers.length && !held.modifiers.length;
 
   const lockText = (card: Card): string | undefined => {
-    const b = editor ? blockedCard(game, editor, card) : null;
+    const b = editor ? blockedCard(g, editor, card) : null;
     if (!b) return undefined;
     const label = String(card).replace("x", "×");
     return b.kind === "taken"
@@ -71,18 +79,17 @@ export function RunningGame({
   const tap = (card: Card) => {
     const why = lockText(card);
     setNote(why ?? "");
-    if (!why && editor)
-      onChange(setResult(game, editor, toggleCard(result, card)));
+    if (!why && editor) change(setResult(g, editor, toggleCard(result, card)));
   };
   const empty = () => {
     if (!editor) return;
-    if (isEmpty) return onChange(setResult(game, editor, undefined));
+    if (isEmpty) return change(setResult(g, editor, undefined));
     if (
       window.confirm(
         "Leeres Ergebnis? Die Person hat keine Karten und bekommt 0 Punkte, zählt aber nicht als verzockt.",
       )
     )
-      onChange(setResult(game, editor, EMPTY));
+      change(setResult(g, editor, EMPTY));
   };
 
   return (
@@ -91,7 +98,9 @@ export function RunningGame({
         {editor
           ? nameOf(editor)
           : open
-            ? `Runde ${game.rounds.length + 1}`
+            ? view
+              ? `Runde ${(past ?? 0) + 1} korrigieren`
+              : `Runde ${game.rounds.length + 1}`
             : "Laufendes Spiel"}
       </h2>
       {editor ? (
@@ -142,9 +151,9 @@ export function RunningGame({
             aria-pressed={!!result && "bust" in result}
             className={`${btn} mt-3 ${result && "bust" in result ? "bg-accent text-bg" : ""}`}
             onClick={() =>
-              onChange(
+              change(
                 setResult(
-                  game,
+                  g,
                   editor,
                   result && "bust" in result ? undefined : { bust: true },
                 ),
@@ -178,7 +187,7 @@ export function RunningGame({
             {game.players.map((id) => {
               const p = players.find((x) => x.id === id);
               if (!p) return null;
-              const r = game.current[id];
+              const r = g.current[id];
               return (
                 <li key={id} className="py-1">
                   <button
@@ -214,31 +223,53 @@ export function RunningGame({
               );
             })}
           </ol>
-          {closed && (
+          {closed && !view && (
             <p role="status" className="mt-2 font-bold">
               {closed}
             </p>
           )}
-          {todo.length > 0 && (
+          {!view && todo.length > 0 && (
             <p className="mt-2 text-muted">
               Es fehlt noch: {todo.map(nameOf).join(", ")}
             </p>
           )}
-          <button
-            type="button"
-            className={`${btn} mt-3 bg-accent text-bg disabled:opacity-40`}
-            disabled={todo.length > 0}
-            onClick={close}
-          >
-            Runde abschließen
-          </button>
+          {!view && (
+            <button
+              type="button"
+              className={`${btn} mt-3 bg-accent text-bg disabled:opacity-40`}
+              disabled={todo.length > 0}
+              onClick={close}
+            >
+              Runde abschließen
+            </button>
+          )}
           <button
             type="button"
             className={`${btn} mt-3 ml-2`}
-            onClick={() => setOpen(false)}
+            onClick={() => (view ? setPast(null) : setOpen(false))}
           >
             Zurück
           </button>
+          {!view && game.rounds.length > 0 && (
+            <>
+              <h3 className="mt-4 font-display text-lg font-bold">
+                Runden korrigieren
+              </h3>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {game.rounds.map((_, i) => (
+                  <button
+                    // biome-ignore lint/suspicious/noArrayIndexKey: rounds have no id; only appended
+                    key={i}
+                    type="button"
+                    className={btn}
+                    onClick={() => setPast(i)}
+                  >
+                    {`Runde ${i + 1} korrigieren`}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </>
       ) : (
         <button
