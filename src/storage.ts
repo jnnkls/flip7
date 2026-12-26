@@ -47,6 +47,25 @@ export async function archiveGame(game: unknown): Promise<void> {
   });
 }
 
+/** Removes the finished game at `index` of the stored history. */
+export async function deleteGame(index: number): Promise<void> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const req = store.get("games");
+    req.onsuccess = () => {
+      const games = Array.isArray(req.result) ? req.result : [];
+      store.put(
+        games.filter((_, i) => i !== index),
+        "games",
+      );
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 export async function save(key: string, value: unknown): Promise<void> {
   const db = await open();
   return new Promise((resolve, reject) => {

@@ -423,3 +423,38 @@ test("correct an earlier round: limits, totals, open round kept, reload", async 
     page.getByRole("button", { name: /^Anna, 8 Punkte, 3 in dieser Runde/ }),
   ).toBeVisible();
 });
+
+test("history: empty state, finished game listed, opened, deleted", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByText(/Noch keine beendeten Spiele/)).toBeVisible();
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await seed(page, { Anna: 12, Ben: 1 }, 17);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Spiel beenden" }).click();
+  await page.getByRole("button", { name: "Schließen" }).click();
+
+  const entry = page.getByRole("button", { name: /Anna, Ben, Gewinner Anna/ });
+  await expect(entry).toBeVisible();
+  expect((await entry.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await page.reload();
+  await entry.click();
+  await expect(
+    page.getByRole("listitem", { name: /^Platz 1: Anna, 204 Punkte/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Runde 17" })).toBeVisible();
+  await expect(page.getByText("12: 12 Punkte").first()).toBeVisible();
+  // Finished games cannot be changed.
+  await expect(page.getByRole("button", { name: /korrigieren/ })).toHaveCount(
+    0,
+  );
+
+  page.once("dialog", (d) => d.dismiss());
+  await page.getByRole("button", { name: "Spiel löschen" }).click();
+  await expect(page.getByRole("heading", { name: "Runde 17" })).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Spiel löschen" }).click();
+  await expect(page.getByText(/Noch keine beendeten Spiele/)).toBeVisible();
+});

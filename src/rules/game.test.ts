@@ -8,6 +8,7 @@ import {
   finish,
   missing,
   move,
+  newestFirst,
   placements,
   putRound,
   ranking,
@@ -273,5 +274,25 @@ describe("ranking", () => {
   });
   it("can rank earlier totals", () => {
     expect(ranking(g, { a: 3, b: 1, c: 2 })).toEqual(["a", "c", "b"]);
+  });
+});
+
+describe("newestFirst", () => {
+  const g = (finishedAt?: number) => ({
+    players: ["a", "b"],
+    dealer: 0,
+    rounds: [],
+    current: {},
+    finishedAt,
+  });
+
+  it("sorts by date, newest first, keeping the stored index", () => {
+    const list = newestFirst([g(10), g(30), g(20)]);
+    expect(list.map((x) => x.index)).toEqual([1, 2, 0]);
+  });
+
+  it("puts undated games last and breaks ties by later storage", () => {
+    const list = newestFirst([g(), g(5), g(5)]);
+    expect(list.map((x) => x.index)).toEqual([2, 1, 0]);
   });
 });

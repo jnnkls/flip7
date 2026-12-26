@@ -9,7 +9,20 @@ export type Game = {
   dealer: number;
   rounds: Round[];
   current: Round;
+  /** Set by the UI when the game is archived (ms since epoch); the rules have no clock. */
+  finishedAt?: number;
 };
+
+/** Finished games newest first, each with its index in the stored list (the identity for deleting). Games without a date come last. */
+export function newestFirst(games: Game[]): { game: Game; index: number }[] {
+  return games
+    .map((game, index) => ({ game, index }))
+    .sort(
+      (a, b) =>
+        (b.game.finishedAt ?? 0) - (a.game.finishedAt ?? 0) ||
+        b.index - a.index,
+    );
+}
 
 /** A new game, or null if it needs at least 2 distinct players or the dealer is not seated. */
 export function startGame(order: string[], dealer: number): Game | null {

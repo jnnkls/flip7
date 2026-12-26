@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Card } from "./Card";
+import { History } from "./History";
 import { NewGame } from "./NewGame";
 import { Players } from "./Players";
 import { Podium } from "./Podium";
@@ -70,8 +71,9 @@ export function App() {
             onChange={(g) => change(() => save("game", g), g)}
             onDiscard={() => change(() => drop("game"), null)}
             onFinish={async () => {
-              const fin = finish(game);
-              if (!fin) return;
+              const decided = finish(game);
+              if (!decided) return;
+              const fin = { ...decided, finishedAt: Date.now() };
               if (await change(() => archiveGame(fin), null)) {
                 setDone(fin);
                 setFinishes((n) => n + 1);
@@ -104,6 +106,11 @@ export function App() {
           key={finishes}
           inGame={game?.players ?? []}
           onChange={setPlayers}
+        />
+        <History
+          key={`h${finishes}`}
+          players={players}
+          onDeleted={() => setFinishes((n) => n + 1)}
         />
       </main>
 
