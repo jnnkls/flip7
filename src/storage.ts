@@ -20,6 +20,16 @@ export async function load<T>(key: string, fallback: T): Promise<T> {
   });
 }
 
+export async function drop(key: string): Promise<void> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 export async function save(key: string, value: unknown): Promise<void> {
   const db = await open();
   return new Promise((resolve, reject) => {

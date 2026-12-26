@@ -96,7 +96,11 @@ test("unreadable storage shows an error instead of an empty list", async ({
     };
   });
   await page.goto("/");
-  await expect(page.getByRole("alert")).toContainText("nicht geladen");
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "Spieler konnten nicht geladen" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Spieler hinzufügen" }),
   ).toHaveCount(0);

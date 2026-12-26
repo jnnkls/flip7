@@ -1,7 +1,36 @@
+import { useEffect, useState } from "react";
 import { Card } from "./Card";
+import { NewGame } from "./NewGame";
 import { Players } from "./Players";
+import { RunningGame } from "./RunningGame";
+import type { Game } from "./rules/game";
+import type { Player } from "./rules/player";
+import { drop, load, save } from "./storage";
 
 export function App() {
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [game, setGame] = useState<Game | null | undefined>(undefined);
+  const [failure, setFailure] = useState("");
+
+  useEffect(() => {
+    load<Game | null>("game", null).then(setGame, () =>
+      setFailure("Das laufende Spiel konnte nicht geladen werden."),
+    );
+  }, []);
+
+  // Show a game only once it is really stored, and drop it only once it is really gone.
+  const change = async (write: () => Promise<void>, next: Game | null) => {
+    setFailure("");
+    try {
+      await write();
+      setGame(next);
+    } catch {
+      setFailure(
+        "Die Änderung wurde nicht gespeichert. Bitte versuch es noch einmal.",
+      );
+    }
+  };
+
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5">
       <header className="pt-8">
@@ -17,12 +46,32 @@ export function App() {
           <Card value={7} />
           <Card value={11} tilt={8} />
         </div>
-        <h2 className="font-display text-2xl font-bold">Noch keine Spiele</h2>
+        {game === null && (
+          <h2 className="font-display text-2xl font-bold">Noch keine Spiele</h2>
+        )}
         <p className="max-w-xs text-muted">
-          Hier erscheinen bald deine Spieler und Spiele. Inoffizielle App: Zum
-          Spielen brauchst du das echte Kartenspiel.
+          Inoffizielle App: Zum Spielen brauchst du das echte Kartenspiel.
         </p>
-        <Players />
+        {failure && (
+          <p role="alert" className="font-bold text-accent">
+            {failure}
+          </p>
+        )}
+        {game ? (
+          <RunningGame
+            game={game}
+            players={players}
+            onDiscard={() => change(() => drop("game"), null)}
+          />
+        ) : (
+          game === null && (
+            <NewGame
+              players={players}
+              onStart={(g) => change(() => save("game", g), g)}
+            />
+          )
+        )}
+        <Players inGame={game?.players ?? []} onChange={setPlayers} />
       </main>
 
       <footer className="py-6 text-center text-sm">

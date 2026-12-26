@@ -21,10 +21,10 @@ const blank = (): Draft => ({
   emoji: "🦊",
 });
 
-const btn =
-  "min-h-11 min-w-11 rounded-xl border-2 border-ink/30 px-3 font-bold";
+export const btn =
+  "min-h-11 min-w-11 rounded-xl border-2 border-ink/30 px-3 font-bold disabled:opacity-40";
 
-function Badge({ p }: { p: Player }) {
+export function Badge({ p }: { p: Player }) {
   return (
     <span
       aria-hidden="true"
@@ -36,7 +36,14 @@ function Badge({ p }: { p: Player }) {
   );
 }
 
-export function Players() {
+export function Players({
+  inGame,
+  onChange,
+}: {
+  /** Ids of players in the running game; they cannot be deleted or archived. */
+  inGame: string[];
+  onChange: (players: Player[]) => void;
+}) {
   const [players, setPlayers] = useState<Player[] | null>(null);
   const [games, setGames] = useState<{ players: string[] }[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -55,6 +62,10 @@ export function Players() {
         ),
     );
   }, []);
+
+  useEffect(() => {
+    if (players) onChange(players);
+  }, [players, onChange]);
 
   const failureNote = failure && (
     <p role="alert" className="mt-2 font-bold text-accent">
@@ -151,7 +162,12 @@ export function Players() {
               <button
                 type="button"
                 className={btn}
-                aria-label={`${p.name} entfernen`}
+                aria-label={
+                  inGame.includes(p.id)
+                    ? `${p.name} entfernen (nicht möglich: spielt gerade mit)`
+                    : `${p.name} entfernen`
+                }
+                disabled={inGame.includes(p.id)}
                 onClick={() => remove(p)}
               >
                 🗑️
