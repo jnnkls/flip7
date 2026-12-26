@@ -31,7 +31,13 @@
   --font-display: "Rockwell", "Courier New", ui-serif, serif;
 }
 
+/* Focused rows must not end up behind the floating menu. */
+html {
+  scroll-padding-bottom: 7rem;
+}
+
 body {
+  overflow-wrap: anywhere;
   background: var(--bg);
   color: var(--ink);
   font-family: ui-rounded, system-ui, sans-serif;

@@ -3,8 +3,23 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+// GitHub Pages cannot send headers. Build only: the dev server needs inline scripts.
+const CSP =
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
+
 export default defineConfig({
   plugins: [
+    {
+      name: "csp",
+      apply: "build",
+      transformIndexHtml: () => [
+        {
+          tag: "meta",
+          attrs: { "http-equiv": "Content-Security-Policy", content: CSP },
+          injectTo: "head-prepend",
+        },
+      ],
+    },
     react(),
     tailwindcss(),
     VitePWA({

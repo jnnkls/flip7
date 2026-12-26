@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { arrive } from "./Nav";
 import { Badge, btn } from "./Players";
 import { type Game, move, startGame } from "./rules/game";
 import type { Player } from "./rules/player";
@@ -50,7 +51,13 @@ export function NewGame({
   if (active.length < 2)
     return (
       <section className="text-center">
-        <h2 className="font-display text-2xl font-bold">Willkommen!</h2>
+        <h2
+          ref={arrive}
+          tabIndex={-1}
+          className="outline-none font-display text-2xl font-bold"
+        >
+          Willkommen!
+        </h2>
         <p className="mt-2 text-muted">
           Lege mindestens zwei Spieler an, um ein Spiel zu starten.
         </p>
@@ -65,10 +72,15 @@ export function NewGame({
 
   return (
     <section aria-labelledby="new-h" className="w-full text-left">
-      <h2 id="new-h" className="font-display text-2xl font-bold">
+      <h2
+        id="new-h"
+        ref={arrive}
+        tabIndex={-1}
+        className="outline-none font-display text-2xl font-bold"
+      >
         Neues Spiel
       </h2>
-      <fieldset className="mt-2">
+      <fieldset className="mt-2 min-w-0">
         <legend className="font-bold">Wer spielt mit?</legend>
         {active.map((p) => (
           <label key={p.id} className="flex min-h-11 items-center gap-3 py-1">

@@ -71,6 +71,30 @@ describe("backup", () => {
       "round for unseated player",
       file({ game: { ...data.game, rounds: [{ z: { bust: true } }] } }),
     ],
+    ...["toString", "constructor", "__proto__"].map((id) => [
+      `player id ${id}`,
+      file({ players: [p("a"), p("b"), p(id)] }),
+    ]),
+    [
+      "colour that loads a foreign address",
+      file({ players: [{ ...p("a"), color: "url(//a.co/x)" }, p("b")] }),
+    ],
+    [
+      "more copies of a card than the deck has",
+      file({
+        game: {
+          ...data.game,
+          current: {
+            a: { numbers: [0], modifiers: [] },
+            b: { numbers: [0], modifiers: [] },
+          },
+        },
+      }),
+    ],
+    [
+      "closed round with a missing result",
+      file({ game: { ...data.game, rounds: [{ a: { bust: true } }] } }),
+    ],
     ["name not text", file({ players: [{ ...p("a"), name: 5 }, p("b")] })],
   ])("rejects %s", (_, text) => {
     expect(parseBackup(text)).toHaveProperty("error");

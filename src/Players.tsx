@@ -50,9 +50,14 @@ export function Players({
   const [games, setGames] = useState<{ players: string[] }[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState("");
+  const [failure, setFailure] = useState("");
 
   useEffect(() => {
-    load<{ players: string[] }[]>("games", []).then(setGames, () => {});
+    load<{ players: string[] }[]>("games", []).then(setGames, () =>
+      setFailure(
+        "Die Spiele konnten nicht geladen werden. Entfernen ist deshalb gerade nicht möglich.",
+      ),
+    );
   }, []);
 
   const submit = (e: React.FormEvent) => {
@@ -93,17 +98,21 @@ export function Players({
     onChange(players.map((x) => (x.id === p.id ? { ...x, archived } : x)));
 
   const row = (p: Player, actions: React.ReactNode) => (
-    <li key={p.id} className="flex items-center gap-3 py-1">
+    <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
       <Badge p={p} />
-      <span className="flex-1 truncate text-lg font-bold">{p.name}</span>
-      <a
-        href={`#/spieler/${p.id}`}
-        className={`${btn} inline-flex items-center justify-center`}
-        aria-label={`Statistik von ${p.name}`}
-      >
-        📊
-      </a>
-      {actions}
+      <span className="min-w-24 flex-1 truncate text-lg font-bold">
+        {p.name}
+      </span>
+      <span className="ml-auto flex gap-2">
+        <a
+          href={`#/spieler/${p.id}`}
+          className={`${btn} inline-flex items-center justify-center`}
+          aria-label={`Statistik von ${p.name}`}
+        >
+          📊
+        </a>
+        {actions}
+      </span>
     </li>
   );
 
@@ -116,6 +125,11 @@ export function Players({
         Spieler
       </h2>
 
+      {failure && (
+        <p role="alert" className="font-bold text-accent">
+          {failure}
+        </p>
+      )}
       {active.length === 0 && !draft && (
         <p className="mt-2 text-muted">Noch keine Spieler.</p>
       )}

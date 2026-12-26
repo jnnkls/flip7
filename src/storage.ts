@@ -32,14 +32,16 @@ export async function drop(key: string): Promise<void> {
   });
 }
 
-/** Appends a finished game to the history and removes the running one in one transaction: all or nothing. */
+/** Appends a finished game to the history and removes the running one in one transaction: all or nothing. Fails if no game is running, e.g. because another tab finished it. */
 export async function archiveGame(game: unknown): Promise<void> {
   const db = await open();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
     const store = tx.objectStore(STORE);
+    const running = store.get("game");
     const req = store.get("games");
     req.onsuccess = () => {
+      if (!running.result) return tx.abort();
       const games = Array.isArray(req.result) ? req.result : [];
       store.put([...games, game], "games");
       store.delete("game");
@@ -66,28 +68,32 @@ export async function replaceAll(data: Data): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
     const store = tx.objectStore(STORE);
-    store.clear();
-    store.put(data.players, "players");
-    store.put(data.games, "games");
-    if (data.game) store.put(data.game, "game");
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
+    try {
+      store.clear();
+      store.put(data.players, "players");
+      store.put(data.games, "games");
+      if (data.game) store.put(data.game, "game");
+    } catch {
+      tx.abort(); // otherwise the clear() alone would be committed
+    }
   });
 }
 
-/** Removes the finished game at `index` of the stored history. */
-export async function deleteGame(index: number): Promise<void> {
+/** Removes this finished game from the history. Fails if it is not there (any more): indices shift when another tab deletes. */
+export async function deleteGame(game: unknown): Promise<void> {
   const db = await open();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
     const store = tx.objectStore(STORE);
     const req = store.get("games");
     req.onsuccess = () => {
-      const games = Array.isArray(req.result) ? req.result : [];
-      store.put(
-        games.filter((_, i) => i !== index),
-        "games",
-      );
+      const games: unknown[] = Array.isArray(req.result) ? req.result : [];
+      const wanted = JSON.stringify(game);
+      const index = games.findIndex((g) => JSON.stringify(g) === wanted);
+      if (index < 0) return tx.abort();
+      store.put(games.toSpliced(index, 1), "games");
     };
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);

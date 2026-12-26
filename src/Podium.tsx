@@ -1,3 +1,4 @@
+import { arrive } from "./Nav";
 import { Badge, btn } from "./Players";
 import { type Game, placements, totals } from "./rules/game";
 import type { Player } from "./rules/player";
@@ -47,25 +48,29 @@ export function Podium({
           />
         ))}
       </div>
-      <h2 id="podium-h" className="font-display text-2xl font-bold">
+      <h2
+        id="podium-h"
+        ref={arrive}
+        tabIndex={-1}
+        className="outline-none font-display text-2xl font-bold"
+      >
         {`Spiel beendet: ${nameOf(top[0]?.id ?? "")} gewinnt!`}
       </h2>
       <div className="mt-4 flex items-end justify-center gap-2">
         {stage.map((s) => {
           const p = players.find((x) => x.id === s.id);
-          const i = top.indexOf(s);
           return (
             <div
               key={s.id}
               className="deal flex w-1/3 flex-col items-center text-center"
             >
               <span className="text-3xl" aria-hidden="true">
-                {MEDAL[i]}
+                {MEDAL[s.rank - 1]}
               </span>
               {p && <Badge p={p} />}
               <span className="w-full truncate font-bold">{nameOf(s.id)}</span>
               <span
-                className={`${HEIGHT[i]} mt-1 flex w-full items-start justify-center rounded-t-xl border-4 border-ink bg-accent pt-1 text-xl font-black text-bg`}
+                className={`${HEIGHT[s.rank - 1]} mt-1 flex w-full items-start justify-center rounded-t-xl border-4 border-ink bg-accent pt-1 text-xl font-black text-bg`}
               >
                 {sums[s.id]}
               </span>

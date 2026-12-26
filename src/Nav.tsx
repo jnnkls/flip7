@@ -23,6 +23,13 @@ const TABS = [
   },
 ];
 
+/** Ref for the heading of a view: a new view starts at its top, and VoiceOver reads on from there. */
+export function arrive(heading: HTMLElement | null) {
+  if (!heading) return;
+  window.scrollTo(0, 0);
+  heading.focus({ preventScroll: true });
+}
+
 /** Current page and optional detail id from the hash: `#/spieler/<id>`. Hash routes need no server fallback. */
 export function useRoute(): { page: string; id: string | undefined } {
   const hash = useSyncExternalStore(

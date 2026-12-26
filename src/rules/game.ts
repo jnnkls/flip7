@@ -151,9 +151,24 @@ export function missing(game: Game): string[] {
   return game.players.filter((id) => !game.current[id]);
 }
 
-/** Closes the open round, or returns null while someone has no result. The dealer moves on by itself. */
+/** Whether a closed round can have happened: a result per player, no more copies of a card than the deck has, one Flip 7 at most. */
+export function possible(game: Game, round: Round, closed = true): boolean {
+  const results = game.players.map((id) => round[id]);
+  const cards = results.flatMap<Card>((r) =>
+    r && !("bust" in r) ? [...r.numbers, ...r.modifiers] : [],
+  );
+  return (
+    (!closed || results.every(Boolean)) &&
+    results.filter((r) => isFlip7(r)).length <= 1 &&
+    [...new Set(cards)].every(
+      (c) => cards.filter((x) => x === c).length <= copies(game, c),
+    )
+  );
+}
+
+/** Closes the open round, or returns null while someone has no result or the game is already decided. The dealer moves on by itself. */
 export function closeRound(game: Game): Game | null {
-  if (missing(game).length) return null;
+  if (missing(game).length || status(game).kind === "decided") return null;
   return { ...game, rounds: [...game.rounds, game.current], current: {} };
 }
 

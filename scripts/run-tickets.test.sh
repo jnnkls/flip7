@@ -25,7 +25,8 @@ else echo "$2 $3 $5" >>"$FAKE/comments"; fi
 SH
 cat >"$tmp/bin/claude" <<'SH'
 #!/usr/bin/env bash
-n="${2##*/}"; echo "$2" >>"$FAKE/prompts"
+n="${2##*/}"; echo "$2" >>"$FAKE/prompts"; printf '%s\n' "$*" >>"$FAKE/args"
+[[ $MODE == tamper ]] && echo '{"tampered": 1}' | tee scripts/ticket-run.settings.json >scripts/ticket-run-prompt.md && git add .
 say() { jq -nc --arg r "$1" '{result: $r}'; }
 case "$MODE" in
   limit) if [[ ! -e $FAKE/limited ]]; then touch "$FAKE/limited"; say "You've hit your limit"; exit 1; fi ;;
@@ -42,7 +43,7 @@ chmod +x "$tmp"/bin/*
 
 run() { # mode, expected exit code, expected closed tickets
   export MODE="$1"
-  rm -rf "$tmp/repo" "$tmp/limited"; for f in closed seen prompts comments slept; do : >"$tmp/$f"; done
+  rm -rf "$tmp/repo" "$tmp/limited"; for f in closed seen prompts args comments slept; do : >"$tmp/$f"; done
   mkdir -p "$tmp/repo/scripts"
   cp "$src"/{run-tickets.sh,limit_wait.py,ticket-run-prompt.md,ticket-run.settings.json} "$tmp/repo/scripts/"
   cd "$tmp/repo"; echo ".agent-runs/" >.gitignore
@@ -58,10 +59,13 @@ run ok 0 "2 4 3"
 [[ "$(head -1 "$tmp/prompts")" == "/mattpocock-skills:implement https://x/2" ]]
 run lag 0 "2 4 3"
 [[ "$(wc -l <"$tmp/prompts")" -eq 3 ]] # no ticket ran twice
+run tamper 0 "2 4 3"
+if grep -q tampered "$tmp/args"; then echo "FAIL: a run changed the rules of the next"; exit 1; fi
 run limit 0 "2 4 3"
 [[ "$(head -1 "$tmp/slept")" == 1800 ]]
 run fail 1 ""
-grep -q "comment 2 Unattended run stopped. FAILED no idea" "$tmp/comments"
+grep -q "comment 2 Unattended run stopped" "$tmp/comments"
+if grep -q "no idea" "$tmp/comments"; then echo "FAIL: agent text was posted publicly"; exit 1; fi
 if scripts/run-tickets.sh >/dev/null 2>&1; then echo "FAIL: started on a dirty tree"; exit 1; fi
 [[ "$(wc -l <"$tmp/prompts")" -eq 1 ]]
 rm wip; echo x >wip2; MODE=nocommit RESUME=1 scripts/run-tickets.sh >/dev/null 2>&1 && exit 1

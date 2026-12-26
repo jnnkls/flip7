@@ -1,4 +1,4 @@
-import type { Game } from "./game";
+import { type Game, possible } from "./game";
 import type { Player } from "./player";
 import type { Modifier, Result } from "./score";
 
@@ -28,6 +28,12 @@ function player(x: unknown): Player {
   need(isObj(x), "Ein Spieler ist ungültig.");
   const p = x as Record<string, unknown>;
   need(typeof p.archived === "boolean", "Ein Spieler ist ungültig.");
+  // Ids are object keys: "toString" would find the built-in one. Colours end up in CSS: no url().
+  need(!(String(p.id) in Object.prototype), "Ein Spieler ist ungültig.");
+  need(
+    /^#([0-9a-f]{3}){1,2}$/i.test(str(p.color, 20)),
+    "Ein Spieler ist ungültig.",
+  );
   return {
     id: str(p.id, 100),
     name: str(p.name, 100),
@@ -93,6 +99,11 @@ function game(x: unknown, known: Set<string>): Game {
     rounds: (rounds as unknown[]).map((r) => round(r, seated)),
     current: round(g.current ?? {}, seated),
   };
+  need(
+    out.rounds.every((r) => possible(out, r)) &&
+      possible(out, out.current, false),
+    "Eine Runde ist mit diesem Kartenspiel nicht möglich.",
+  );
   if (g.finishedAt !== undefined) {
     need(
       typeof g.finishedAt === "number" && Number.isFinite(g.finishedAt),

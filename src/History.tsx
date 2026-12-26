@@ -52,13 +52,13 @@ export function History({
 
   const nameOf = (id: string) => players.find((x) => x.id === id)?.name ?? "?";
   const list = newestFirst(games);
-  const index = open === undefined ? -1 : Number(open);
+  const index = /^\d+$/.test(open ?? "") ? Number(open) : -1;
   const shown = games[index];
 
   const remove = async () => {
     if (!window.confirm("Dieses Spiel wirklich löschen?")) return;
     try {
-      await deleteGame(index);
+      await deleteGame(shown);
       setGames(games.filter((_, i) => i !== index));
       // Replaced, so "back" does not lead to the deleted game.
       window.location.replace("#/historie");

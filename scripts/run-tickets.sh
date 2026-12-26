@@ -13,6 +13,11 @@ MODEL="${MODEL:-sonnet}"
 TIMEOUT_S="${TIMEOUT_S:-5400}"
 LOG_DIR=".agent-runs"
 
+# Read once: a run must not change the rules for the next one. The deny list guards against slips only;
+# allowed commands such as node can still do anything the user can.
+prompt="$(cat scripts/ticket-run-prompt.md)"
+settings="$(cat scripts/ticket-run.settings.json)"
+
 die() { echo "$*" >&2; exit 1; }
 
 # Lowest open, unblocked ready-for-agent issue. Skips specs (they have sub-issues) and pull requests.
@@ -49,9 +54,9 @@ while ((done_count < MAX_TICKETS)); do
   # The timeout keeps a hung run (e.g. waiting for a signing prompt) from blocking the night.
   timeout "$TIMEOUT_S" mise exec -- \
     claude -p "/mattpocock-skills:implement $url" \
-      --append-system-prompt "$(cat scripts/ticket-run-prompt.md)" \
+      --append-system-prompt "$prompt" \
       --model "$MODEL" \
-      --settings scripts/ticket-run.settings.json \
+      --settings "$settings" \
       --permission-mode dontAsk \
       --output-format json </dev/null >"$log" 2>&1 || status=$?
   # Tools may print to stderr before the JSON line, so parse only that line.
@@ -68,7 +73,8 @@ while ((done_count < MAX_TICKETS)); do
 
   echo "  $result"
   if [[ "$result" != "RESULT: DONE" ]]; then
-    gh issue comment "$number" --body "Unattended run stopped. ${result#RESULT: }" >/dev/null
+    # Public repo: the agent's own words stay in the local log.
+    gh issue comment "$number" --body "Unattended run stopped; the reason is in the local log." >/dev/null
     die "Stopping at #$number; fix the cause, then restart with RESUME=1."
   fi
   # Trust, but verify: committed, clean and green before the ticket closes and unblocks others.

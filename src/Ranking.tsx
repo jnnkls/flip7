@@ -49,16 +49,8 @@ export function Ranking({
         {done &&
           `Zwischenstand: ${to.map((id, i) => `${i + 1}. ${nameOf(id)} ${after[id]} Punkte`).join(", ")}`}
       </p>
-      <button
-        type="button"
-        aria-label={done ? "Nächste Runde" : "Animation überspringen"}
-        className="mt-2 block w-full text-left"
-        onClick={() => (done ? onNext() : setT(1))}
-      >
-        <span
-          className="relative block"
-          style={{ height: game.players.length * ROW }}
-        >
+      <div className="relative mt-2">
+        <ol className="relative" style={{ height: game.players.length * ROW }}>
           {game.players.map((id) => {
             const p = players.find((x) => x.id === id);
             if (!p) return null;
@@ -68,7 +60,7 @@ export function Ranking({
             );
             const place = (moved ? to : from).indexOf(id);
             return (
-              <span
+              <li
                 key={id}
                 className="absolute inset-x-0 flex h-[72px] items-center gap-3 rounded-xl border-4 border-ink bg-paper px-2 motion-safe:transition-transform motion-safe:duration-700"
                 style={{ transform: `translateY(${place * ROW}px)` }}
@@ -103,14 +95,27 @@ export function Ranking({
                 <span className="text-2xl font-black" aria-hidden="true">
                   {now}
                 </span>
-              </span>
+              </li>
             );
           })}
-        </span>
-        <span className="mt-2 block font-bold text-muted">
-          {done ? "Tippen für die nächste Runde" : "Tippen zum Überspringen"}
-        </span>
-      </button>
+        </ol>
+        {/* Lies over the whole ranking: a tap anywhere counts, yet the rows stay readable for VoiceOver. */}
+        <button
+          type="button"
+          aria-label={done ? "Nächste Runde" : "Animation überspringen"}
+          className="relative -mt-[var(--rows)] flex w-full items-end pt-[var(--rows)] text-left font-bold text-muted"
+          style={
+            {
+              "--rows": `${game.players.length * ROW}px`,
+            } as React.CSSProperties
+          }
+          onClick={() => (done ? onNext() : setT(1))}
+        >
+          <span className="flex min-h-11 items-center">
+            {done ? "Tippen für die nächste Runde" : "Tippen zum Überspringen"}
+          </span>
+        </button>
+      </div>
     </div>
   );
 }
