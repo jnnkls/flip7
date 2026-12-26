@@ -27,11 +27,11 @@ export function App() {
   }, []);
 
   // Show a game only once it is really stored, and drop it only once it is really gone.
-  const change = async (write: () => Promise<void>, next: Game | null) => {
+  const change = async (write: () => Promise<void>, next?: Game | null) => {
     setFailure("");
     try {
       await write();
-      setGame(next);
+      if (next !== undefined) setGame(next);
       return true;
     } catch {
       setFailure(
@@ -39,6 +39,14 @@ export function App() {
       );
       return false;
     }
+  };
+
+  // Entries show at once, so the next tap builds on this one instead of on what storage last confirmed.
+  const edit = async (next: Game) => {
+    setGame(next);
+    const saved = await change(() => save("game", next));
+    if (!saved) setGame(await load("game", game ?? null).catch(() => game));
+    return saved;
   };
 
   return (
@@ -71,7 +79,7 @@ export function App() {
           <RunningGame
             game={game}
             players={players}
-            onChange={(g) => change(() => save("game", g), g)}
+            onChange={edit}
             onDiscard={() => change(() => drop("game"), null)}
             onFinish={async () => {
               const decided = finish(game);

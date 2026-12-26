@@ -37,14 +37,15 @@ export function RunningGame({
   game: Game;
   players: Player[];
   onFinish: () => void;
-  onChange: (game: Game) => void;
+  /** Resolves to false if the change could not be saved and was taken back. */
+  onChange: (game: Game) => Promise<boolean>;
   onDiscard: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [closed, setClosed] = useState("");
   const [note, setNote] = useState("");
-  // The round is already saved when this shows, so a reload during the animation loses nothing.
+  // The round is saved as soon as this shows, so a reload during the animation loses nothing.
   const [ranked, setRanked] = useState(false);
   // Index of the closed round being corrected; entry and limits then run on a view of it.
   const [past, setPast] = useState<number | null>(null);
@@ -61,14 +62,17 @@ export function RunningGame({
     if (window.confirm("Spiel verwerfen? Alle Punkte gehen verloren."))
       onDiscard();
   };
-  const close = () => {
+  const close = async () => {
     const next = closeRound(game);
     if (!next) return;
     setClosed(
       `Runde ${next.rounds.length} abgeschlossen. Neuer Geber: ${nameOf(dealerOf(next))}.`,
     );
-    onChange(next);
     setRanked(true);
+    if (!(await onChange(next))) {
+      setRanked(false);
+      setClosed("");
+    }
   };
 
   const editor = editing && g.players.includes(editing) ? editing : null;

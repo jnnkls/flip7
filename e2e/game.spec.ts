@@ -488,3 +488,79 @@ test("statistics: empty state, finished game counted, updated by deleting", asyn
   await page.getByRole("button", { name: "Spiel löschen" }).click();
   await expect(page.getByText(/noch kein beendetes Spiel/)).toBeVisible();
 });
+
+test("rapid taps: no card is lost while earlier taps are still being saved", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await page.getByRole("checkbox", { name: /Anna/ }).check();
+  await page.getByRole("checkbox", { name: /Ben/ }).check();
+  await page.getByRole("button", { name: "Spiel starten" }).click();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+  await page.getByRole("button", { name: /^Anna, 0 Punkte/ }).click();
+
+  // Separate tasks without waiting for storage, like fast fingers.
+  await page.evaluate(async () => {
+    for (const label of ["Karte 12", "Karte 11", "Karte 10", "Karte 9"]) {
+      document
+        .querySelector<HTMLElement>(`button[aria-label="${label}"]`)
+        ?.click();
+      await new Promise((r) => setTimeout(r));
+    }
+  });
+  await expect(page.getByText("42 Punkte in dieser Runde")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Anna, .*42 in dieser Runde/ }),
+  ).toBeVisible();
+});
+
+test("a result that cannot be saved is reported and taken back", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await page.getByRole("checkbox", { name: /Anna/ }).check();
+  await page.getByRole("checkbox", { name: /Ben/ }).check();
+  await page.getByRole("button", { name: "Spiel starten" }).click();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+  await page.getByRole("button", { name: /^Anna, 0 Punkte/ }).click();
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await page.getByRole("button", { name: "Karte 12", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("nicht gespeichert");
+  await expect(page.getByText("0 Punkte in dieser Runde")).toBeVisible();
+});
+
+test("a round that cannot be saved stays open", async ({ page }) => {
+  await page.goto("/");
+  await addPlayer(page, "Anna");
+  await addPlayer(page, "Ben");
+  await page.getByRole("checkbox", { name: /Anna/ }).check();
+  await page.getByRole("checkbox", { name: /Ben/ }).check();
+  await page.getByRole("button", { name: "Spiel starten" }).click();
+  await page.getByRole("button", { name: "Spiel fortsetzen" }).click();
+  for (const name of ["Anna", "Ben"]) {
+    await page.getByRole("button", { name: new RegExp(`^${name}, 0`) }).click();
+    await page.getByRole("button", { name: "Verzockt" }).click();
+    await page.getByRole("button", { name: "Fertig" }).click();
+  }
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await page.getByRole("button", { name: "Runde abschließen" }).click();
+  await expect(page.getByRole("alert")).toContainText("nicht gespeichert");
+  await expect(page.getByRole("heading", { name: "Runde 1" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Runde abschließen" }),
+  ).toBeEnabled();
+});

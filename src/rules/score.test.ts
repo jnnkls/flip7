@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFlip7, roundScore, toggleCard } from "./score";
+import { isFlip7, type Modifier, roundScore, toggleCard } from "./score";
 
 describe("toggleCard", () => {
   it("adds each card once and removes it on the second tap", () => {
@@ -61,4 +61,20 @@ describe("roundScore", () => {
     expect(roundScore({ numbers: [], modifiers: ["x2"] })).toBe(0);
     expect(roundScore({ numbers: [], modifiers: ["+6"] })).toBe(6);
   });
+});
+
+describe("official examples (rulebook edition 3.1, pages 5 and 10)", () => {
+  const five = [3, 11, 5, 7, 10];
+  it.each([
+    ["numbers with +4", [11, 5, 12], ["+4"], 32],
+    ["1. numbers only", five, [], 36],
+    ["2. with x2", five, ["x2"], 72],
+    ["3. with +10", five, ["+10"], 46],
+    ["4. Flip 7", [...five, 9, 4], [], 64],
+  ] as [string, number[], Modifier[], number][])(
+    "%s",
+    (_, numbers, modifiers, score) => {
+      expect(roundScore({ numbers, modifiers })).toBe(score);
+    },
+  );
 });
