@@ -41,6 +41,7 @@ export function Players() {
   const [games, setGames] = useState<{ players: string[] }[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState("");
+  const [failure, setFailure] = useState("");
 
   useEffect(() => {
     Promise.all([load<Player[]>("players", []), load("games", [])]).then(
@@ -48,14 +49,33 @@ export function Players() {
         setPlayers(p);
         setGames(g);
       },
+      () =>
+        setFailure(
+          "Deine Spieler konnten nicht geladen werden. Bitte starte die App neu.",
+        ),
     );
   }, []);
 
-  if (!players) return null;
+  const failureNote = failure && (
+    <p role="alert" className="mt-2 font-bold text-accent">
+      {failure}
+    </p>
+  );
 
-  const commit = (next: Player[]) => {
+  if (!players) return failureNote || null;
+
+  const commit = async (next: Player[]) => {
     setPlayers(next);
-    void save("players", next);
+    setFailure("");
+    try {
+      await save("players", next);
+    } catch {
+      setFailure(
+        "Die Änderung wurde nicht gespeichert. Bitte versuch es noch einmal.",
+      );
+      // Show what is really stored, not what we hoped to store.
+      setPlayers(await load("players", players).catch(() => players));
+    }
   };
 
   const submit = (e: React.FormEvent) => {
@@ -110,6 +130,7 @@ export function Players() {
       <h2 id="players-h" className="font-display text-2xl font-bold">
         Spieler
       </h2>
+      {failureNote}
 
       {active.length === 0 && !draft && (
         <p className="mt-2 text-muted">Noch keine Spieler.</p>

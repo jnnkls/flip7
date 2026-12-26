@@ -26,6 +26,7 @@ export async function save(key: string, value: unknown): Promise<void> {
     const tx = db.transaction(STORE, "readwrite");
     tx.objectStore(STORE).put(value, key);
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    // Fires for every failure, including a full disk at commit time.
+    tx.onabort = () => reject(tx.error);
   });
 }

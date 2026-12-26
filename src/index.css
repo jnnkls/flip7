@@ -7,6 +7,8 @@
   --muted: #5b4a7a;
   --paper: #fffdf6;
   --accent: #7c3aed;
+  /* Card faces are bright in both modes, so their ink never swaps. */
+  --card-ink: #2a1a4a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -25,6 +27,7 @@
   --color-muted: var(--muted);
   --color-paper: var(--paper);
   --color-accent: var(--accent);
+  --color-card-ink: var(--card-ink);
   --font-display: "Rockwell", "Courier New", ui-serif, serif;
 }
 

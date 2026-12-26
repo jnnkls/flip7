@@ -56,3 +56,36 @@ test("dark mode changes the background", async ({ page }) => {
   );
   expect(dark).not.toBe(light);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`card numbers are readable in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/");
+    const ratios = await page
+      .locator('[aria-label^="Karte"]')
+      .evaluateAll((cards) => {
+        const ctx = document.createElement("canvas").getContext("2d");
+        if (!ctx) throw new Error("no canvas");
+        // Painting resolves any CSS colour syntax to plain RGB.
+        const luminance = (color: string) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          const [r = 0, g = 0, b = 0] = [
+            ...ctx.getImageData(0, 0, 1, 1).data,
+          ].map((v) => {
+            const c = v / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        return cards.map((card) => {
+          const style = getComputedStyle(card);
+          const a = luminance(style.color);
+          const b = luminance(style.backgroundColor);
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        });
+      });
+    expect(ratios).toHaveLength(3);
+    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}

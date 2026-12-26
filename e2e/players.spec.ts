@@ -72,3 +72,32 @@ test("archived players are listed separately and can be reactivated", async ({
     page.getByRole("button", { name: "Carl bearbeiten" }),
   ).toBeVisible();
 });
+
+test("a failed save is reported and not shown as saved", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Spieler hinzufügen" }).click();
+  await page.getByLabel("Name").fill("Dora");
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("alert")).toContainText("nicht gespeichert");
+  await expect(page.getByText("Dora", { exact: true })).toHaveCount(0);
+});
+
+test("unreadable storage shows an error instead of an empty list", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException("broken", "UnknownError");
+    };
+  });
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("nicht geladen");
+  await expect(
+    page.getByRole("button", { name: "Spieler hinzufügen" }),
+  ).toHaveCount(0);
+});

@@ -17,7 +17,7 @@ export function Card({ value, tilt = 0 }: { value: number; tilt?: number }) {
       role="img"
       aria-label={`Karte ${value}`}
       style={{ rotate: `${tilt}deg` }}
-      className={`deal flex h-24 w-16 items-center justify-center rounded-xl border-4 border-ink font-display text-4xl font-black text-ink shadow-[3px_3px_0_var(--ink)] ${COLORS[value % COLORS.length]}`}
+      className={`deal flex h-24 w-16 items-center justify-center rounded-xl border-4 border-ink font-display text-4xl font-black text-card-ink shadow-[3px_3px_0_var(--ink)] ${COLORS[value % COLORS.length]}`}
     >
       {value}
     </div>
