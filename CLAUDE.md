@@ -6,6 +6,17 @@ Flip7 Tracker: iPhone PWA (React, Tailwind, German UI) for keeping score in the 
 
 - `caffeinate -i scripts/run-tickets.sh`: works through the open `ready-for-agent` issues in blocking order, one headless `claude -p "/mattpocock-skills:implement <url>"` each, on branch `agent/flip7-tracker`. Never pushes; closes each ticket after a commit and a green `npm run check`. Env: `MAX_TICKETS`, `BRANCH`, `MODEL` (default sonnet), `TIMEOUT_S`, `RESUME=1` (continue an interrupted ticket on a dirty tree). Waits out usage limits. Logs in `.agent-runs/`. Rules for the runs: `scripts/ticket-run-prompt.md`, permissions: `scripts/ticket-run.settings.json`. Commits are signed via 1Password, which must sign without a prompt.
 - `scripts/run-tickets.test.sh`: tests the runner with fake `gh` and `claude`.
+- `npm run dev`: dev server. `npm run build`: static site in `dist/` (with service worker).
+- `npm run check`: everything in one go: biome, tsc, knip, `npm audit` (high), gitleaks (`gitleaks dir`), vitest, build, Playwright WebKit. Run by lefthook (pre-commit) and CI (`.github/workflows/ci.yml`). Needs `npx playwright install webkit` once and `gitleaks` on the PATH.
+- `npm run test:unit` / `npm run test:e2e`: the two test seams alone. `npm run icons`: redraws `public/*.png`.
+
+## Architecture
+
+- Vite + React + TypeScript + Tailwind v4 (`@tailwindcss/vite`); PWA via `vite-plugin-pwa` (workbox `generateSW`, precaches everything, auto update). Manifest lives in `vite.config.ts`.
+- `src/rules/`: pure rules module (seam 1, tested with vitest next to the code). No UI, storage or clock.
+- `src/` UI: `App.tsx`, `Card.tsx` (virtual card), `index.css` (colour tokens, light/dark via `prefers-color-scheme`, `.deal` animation off under reduced motion). No scoring logic in the UI.
+- `e2e/`: Playwright against `vite preview` in WebKit at iPhone 15 size (seam 2), incl. offline test.
+- Dependencies are pinned exactly; Dependabot updates them. Assets: `THIRD_PARTY.md`.
 
 ## Agent skills
 
@@ -28,5 +39,6 @@ Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/d
 - Done: spec published as https://github.com/jnnkls/flip7/issues/1.
 - Done: 13 tickets published as sub-issues of the spec (#2 to #14) with native blocking edges; start with #2.
 - Done: unattended ticket runner; `lefthook.yml` is prepared, `npm run check` comes with #2.
-- Open: implementation; custom domain in GitHub Pages first, then the CNAME `flip7` -> `jnnkls.github.io` (a dangling CNAME can be hijacked); README (German) must state that the app only tracks scores and statistics and that the physical card game is needed to play; commands and architecture not documented yet; no code yet.
+- Done (#2): installable offline app shell (home empty state, retro card, dark mode, footer), German README with the unofficial notice, check command, CI, Dependabot, `roundScore` as first rule.
+- Open: remaining tickets (#3 to #14); custom domain in GitHub Pages first, then the CNAME `flip7` -> `jnnkls.github.io` (a dangling CNAME can be hijacked); GitHub Pages deploy workflow; run `lefthook install`; manual check of install and offline on a real iPhone; VoiceOver not checked on a device; CI installs gitleaks unpinned via `go install`.
 - Later: backend with accounts and live sync.
