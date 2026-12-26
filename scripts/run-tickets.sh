@@ -19,8 +19,8 @@ die() { echo "$*" >&2; exit 1; }
 # Only issues written by the repo owner: the repo is public and the text drives an unattended agent.
 next_ticket() {
   gh api --paginate 'repos/{owner}/{repo}/issues?state=open&labels=ready-for-agent&per_page=100' |
-    jq -rs 'add // [] | map(select(.pull_request == null and .author_association == "OWNER"
-      and .sub_issues_summary.total == 0 and .issue_dependencies_summary.blocked_by == 0))
+    jq -rs --argjson finished "[$finished]" 'add // [] | map(select(.pull_request == null and .author_association == "OWNER"
+      and (.number | IN($finished[]) | not) and .sub_issues_summary.total == 0 and .issue_dependencies_summary.blocked_by == 0))
       | sort_by(.number) | first // empty | [.number, .html_url, .title] | @tsv'
 }
 
@@ -31,8 +31,15 @@ if git show-ref --quiet "refs/heads/$BRANCH"; then git switch -q "$BRANCH"; else
 mkdir -p "$LOG_DIR"
 
 done_count=0
+finished="" # tickets closed in this run, comma-separated
 while ((done_count < MAX_TICKETS)); do
   ticket="$(next_ticket)"
+  # GitHub's list lags behind a close, so a just unblocked ticket can take a moment to show up.
+  for _ in 1 2 3 4 5 6; do
+    [[ -z "$ticket" && -n "$finished" ]] || break
+    sleep 10
+    ticket="$(next_ticket)"
+  done
   [[ -n "$ticket" ]] || { echo "No unblocked ready-for-agent ticket left."; exit 0; }
   IFS=$'\t' read -r number url title <<<"$ticket"
   log="$LOG_DIR/$(date +%Y%m%d-%H%M%S)-$number.json"
@@ -71,6 +78,7 @@ while ((done_count < MAX_TICKETS)); do
   mise exec -- npm run check >"${log%.json}-check.log" 2>&1 || die "npm run check fails after #$number; see ${log%.json}-check.log"
 
   gh issue close "$number" --comment "Implemented by an unattended run in $commit on branch \`$BRANCH\` (not pushed yet)." >/dev/null
+  finished="${finished:+$finished,}$number"
   done_count=$((done_count + 1))
 done
 echo "Reached MAX_TICKETS=$MAX_TICKETS."
